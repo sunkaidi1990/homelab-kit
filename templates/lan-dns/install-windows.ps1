@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     在 Windows 上安装分流 DNS（split-horizon DNS）。
 

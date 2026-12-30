@@ -3,20 +3,43 @@
 > 这是一份**可执行的**操作手册。每一步都有前置条件、命令、判定条件和失败排查。
 > 面向人类和 Agent 都适用。
 
-**贯穿全程的三条纪律**：
+**贯穿全程的四条纪律**：
 
 1. 改完任何东西，都要跑对应的验收项，**并附一条非本机来源的证据**。
 2. 涉及改路由器设置、装系统服务、创建账号的动作，**先把要做的改动读出来给用户确认**。
 3. 路径前缀、域名、证书一旦定下来**就别改**——客户端的地址是编译进安装包的，
    旧版本会静默指向错误路径。
+4. **缺什么先补什么**：能自己弄的主动去弄；必须用户配合的一次性说清
+   「为什么需要 → 你做什么 → 怎么算好了」；有替代方案的说清代价让用户选。
 
 ---
 
-## 阶段 0：探测与决策
+## 阶段 0：前置条件盘点、探测与决策
 
-**前置条件**：一台常开的机器，已装好 Docker 或打算装。
+**前置条件**：一台常开的机器。Docker 装没装都行——没装是本阶段要补的缺口之一。
 
-### 0.1 跑环境探测
+### 0.1 先盘点缺口
+
+对照 `skills/setup-local-homelab/references/00-prerequisites.md`，
+把缺的东西分成三类，分别处理：
+
+| 类 | 例子 | 怎么做 |
+|---|---|---|
+| **A · 自己补** | Docker、Go、MySQL、acme.sh、目录、共享网络、随机密码 | **直接装、装完自检**，不要甩给用户 |
+| **B · 用户配合** | 域名、路由器/光猫后台密码、DNS API Token、要点的界面 | **一次性列清**：为什么需要 → 你做什么 → 怎么算好了 |
+| **C · 有替代** | 缺域名、缺 Cloudflare 账号、机器在 CGNAT 后面 | 说清代价，让用户选，不替他决定暴露面 |
+
+装软件、改系统配置属于影响用户机器的动作：先把要装的东西读出来给用户确认，再动手。
+
+盘点脚本已经把这些判定都写好了，先跑一遍拿结果：
+
+```bash
+bash scripts/prereq-check.sh              # 打印清单
+bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
+# Windows: powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1 [-Write]
+```
+
+### 0.2 跑环境探测
 
 ```bash
 bash scripts/probe-env.sh
@@ -27,7 +50,7 @@ bash scripts/probe-env.sh
 以及**需要你决定的开放问题清单**（例如：是否有域名、
 DNS 服务商是谁、家里是不是双重 NAT）。
 
-### 0.2 做三个决策
+### 0.3 做三个决策
 
 打开 `docs/architecture.md` 的三张决策树，逐个确定：
 
@@ -37,7 +60,7 @@ DNS 服务商是谁、家里是不是双重 NAT）。
 | 是否分流 DNS | `true` / `false` | 家里能不能从内网访问自己的公网映射端口 |
 | 证书方式 | `letsencrypt-dns01` / `http01` / `selfsigned` | 80/443 通不通 |
 
-### 0.3 填配置
+### 0.4 填配置
 
 ```bash
 cp templates/homelab.env.example homelab.env
@@ -50,6 +73,14 @@ $EDITOR homelab.env routes.tsv
 
 **判定**：所有 TODO 消失，且 `DOMAIN`、`LAN_IP`、`PUBLIC_IP`、
 `DOCKER_BIN`、`GATEWAY_HTTPS_PORT` 五项有值。
+
+### 0.5 交一份前置条件清单
+
+复制 `templates/prereq-checklist.template.md` 填好，交给用户：
+哪些已自动补齐（带判定结果）、哪些还差他一步（带步骤和验收）、
+他不做的话有什么替代（带代价）。
+
+**清单交出去之后继续做不依赖用户回答的部分**，不要因为等回复就整体停摆。
 
 ---
 

@@ -22,7 +22,7 @@ $HOME/homelab/          # 运行目录
 └── scripts/            # DDNS、证书续期、自愈
 ```
 
-## 三条硬性纪律
+## 四条硬性纪律
 
 ### 1. 改配置 ≠ 修好了
 
@@ -41,6 +41,20 @@ $HOME/homelab/          # 运行目录
 这些动作影响用户家里的网络，**必须先把要做的改动用文字读出来给用户确认**，再动手。
 不要用「我打算这么做」代替用户授权。
 
+### 4. 缺什么先补什么，别把用户当说明书
+
+用户身上缺的环境、工具、账号，**能自己弄的主动去弄**：
+没装 Docker 就装 Docker，没建库就建库，密码随机生成好写进 600 权限文件。
+
+只有用户才能给的东西（域名、后台密码、Token、要去点的界面），
+**一次性提出来，并写清「为什么需要 → 你具体做什么 → 完成后怎么验证」**，
+不要挤牙膏，也不要猜密码。
+
+有替代方案时（缺域名、缺 Cloudflare 账号、机器在 CGNAT 后面），
+把代价说清楚让用户选，别替用户决定暴露面。
+
+详见 `references/00-prerequisites.md`。
+
 ---
 
 ## 执行流程
@@ -48,22 +62,34 @@ $HOME/homelab/          # 运行目录
 按顺序执行，**每个阶段的判定条件没过就不要进入下一阶段**。
 每一步的详细操作见 `references/` 对应文件。
 
-### 阶段 0：探测与决策
+### 阶段 0：前置条件盘点、决策与配置
 
-1. 跑 `scripts/probe-env.sh`（Windows：`powershell -File scripts\probe-env.ps1`），
+1. **先盘点缺口，再动手装**。跑 `scripts/prereq-check.sh`
+   （Windows：`powershell -File scripts\prereq-check.ps1`）拿到判定结果，
+   再对照 `references/00-prerequisites.md` 分流：
+   - **A 类（自己能补）**：Docker、Go、MySQL、acme.sh、目录、共享网络、随机密码 →
+     **直接做，做完自检**，不要问用户「要不要装」
+   - **B 类（只有用户能给）**：域名、后台密码、DNS Token、要点的界面 →
+     **一次性列清**「为什么需要 → 你具体做什么 → 完成后怎么验证」，同时继续做不依赖它的部分
+   - **C 类（有替代）**：缺域名 / 缺 Cloudflare 账号 / CGNAT →
+     说清代价，让用户选，不替用户决定暴露面
+2. 跑 `scripts/probe-env.sh`（Windows：`powershell -File scripts\probe-env.ps1`），
    收集：操作系统、架构、内存、默认网卡与 IP、公网 IP、已占用端口、磁盘空间。
-2. 读 `docs/architecture.md` 的三张决策树，确定三个值：
+3. 读 `docs/architecture.md` 的三张决策树，确定三个值：
    - **入口方案** `direct`（自建直连）/ `tunnel`（Cloudflare Tunnel）
    - **是否分流 DNS** `true` / `false`
    - **证书方式** `letsencrypt-dns01` / `http01` / `selfsigned`
-3. 复制并填写配置：
+4. 复制并填写配置：
    ```bash
    cp templates/homelab.env.example homelab.env
    cp templates/routes.tsv.example routes.tsv
    ```
    **所有 TODO 必须清空**。详见 `references/02-config.md`。
+5. 填一份**前置条件清单**（`templates/prereq-checklist.template.md`）给用户：
+   哪些已自动补齐、哪些还差他一步、他不做的话有什么替代。
 
-**判定**：`homelab.env` 里没有 TODO，`DOMAIN`、`LAN_IP`、`PUBLIC_IP`、
+**判定**：清单里 A 类全部自检通过；B 类每条要么已拿到、要么用户明确不做并已记录降级方案；
+`homelab.env` 里没有 TODO，`DOMAIN`、`LAN_IP`、`PUBLIC_IP`、
 `DOCKER_BIN`、`GATEWAY_HTTPS_PORT` 五项有值。
 
 ### 阶段 1：宿主机基础
@@ -178,6 +204,7 @@ Docker 运行时、MySQL、电源与睡眠设置。
 
 | 文件 | 内容 |
 |---|---|
+| `references/00-prerequisites.md` | 前置条件盘点：哪些自己补、哪些要用户配合、缺了怎么降级 |
 | `references/01-probe.md` | 环境探测：每项怎么测、怎么判 |
 | `references/02-config.md` | `homelab.env` / `routes.tsv` 逐字段说明 |
 | `references/03-gateway.md` | 网关渲染、两种 proxy_pass 模式、流式与 WebSocket |

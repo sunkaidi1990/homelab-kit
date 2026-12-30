@@ -120,6 +120,9 @@ ps aux | grep -iE 'nginx|caddy|traefik|cloudflared'
 
 这些探测不到，必须问。**一次问完，不要挤牙膏。**
 
+> 这几项属于 `00-prerequisites.md` 里的 **B 类（用户配合）**。
+> 提问的写法、每条要带什么、凭据怎么交接，都在那一页，这里只列问题本身。
+
 | 问题 | 决定 |
 |---|---|
 | 你有域名吗？NS 托管在哪家？ | `DOMAIN`、`DNS_PROVIDER` |

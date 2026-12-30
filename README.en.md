@@ -126,9 +126,15 @@ Then tell the agent:
 
 > Use the setup-local-homelab skill to build a local server on my machine.
 
-The skill walks the agent through: environment probe → fill `homelab.env` → choose an entry
-mode → start the gateway → issue certificates → configure split-horizon DNS → configure
-autostart → verify each level. Every step has explicit pass conditions and failure paths.
+The skill walks the agent through: prerequisites inventory → environment probe → fill
+`homelab.env` → choose an entry mode → start the gateway → issue certificates →
+configure split-horizon DNS → configure autostart → verify each level.
+Every step has explicit pass conditions and failure paths.
+
+**Gaps get filled on the spot**: if the user is missing Docker, a database or a generated
+password, the agent installs and creates it and verifies the result. Only things the user
+alone can provide — a domain, a router admin password, an API token — are asked for, and
+then **once**, spelling out *why it is needed → what to do → how we confirm it worked*.
 
 **Important**: when an action touches router settings, installs a system service, or creates
 credentials, the agent should read the configuration back to the user for confirmation rather
@@ -157,12 +163,14 @@ homelab-kit/
 ├── templates/
 │   ├── homelab.env.example    the single source of configuration
 │   ├── routes.tsv.example     path-prefix routing table
+│   ├── prereq-checklist.template.md  prerequisites checklist (filled in by the agent)
 │   ├── gateway/               nginx gateway templates
 │   ├── app/                   compose / env templates
 │   ├── lan-dns/               split-horizon DNS source + installers for both platforms
 │   └── services/              macOS launchd / Windows Task Scheduler templates
 ├── scripts/
 │   ├── probe-env.*            environment probe
+│   ├── prereq-check.*         prerequisites inventory (what you can fix, what needs the user)
 │   ├── render-templates.*     template rendering
 │   ├── verify-home-path.*     staged acceptance
 │   ├── select-ports.*         port selection

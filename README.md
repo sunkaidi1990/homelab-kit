@@ -121,9 +121,13 @@ skills/setup-local-homelab/   →  ~/.qoder-cn/skills/setup-local-homelab/
 
 > 用 setup-local-homelab 技能，在我的机器上搭一套本地服务器。
 
-技能会引导 Agent 依次完成：环境探测 → 填 `homelab.env` → 选入口方案 →
-起网关 → 签证书 → 配分流 DNS → 配自启 → 逐级验收。
+技能会引导 Agent 依次完成：前置条件盘点 → 环境探测 → 填 `homelab.env` →
+选入口方案 → 起网关 → 签证书 → 配分流 DNS → 配自启 → 逐级验收。
 每一步都有明确的判定条件和失败排查路径。
+
+**缺什么会自己补**：用户缺 Docker、缺数据库、缺随机密码，Agent 直接装、直接建，
+装完自检；只有域名、后台密码、API Token 这类只有用户能给的，
+才会一次性提出来，并写清「为什么需要 → 你做什么 → 怎么算好了」。
 
 **注意**：涉及改路由器设置、装系统服务、创建账号这些动作时，
 Agent 应当把配置读出来给用户确认后再动手，而不是自己拍板。
@@ -151,12 +155,14 @@ homelab-kit/
 ├── templates/
 │   ├── homelab.env.example    唯一配置源
 │   ├── routes.tsv.example     路径前缀路由表
+│   ├── prereq-checklist.template.md  前置条件清单（Agent 填给用户）
 │   ├── gateway/               nginx 网关模板
 │   ├── app/                   compose / env 模板
 │   ├── lan-dns/               分流 DNS 源码 + 双平台安装脚本
 │   └── services/              macOS launchd / Windows 计划任务模板
 ├── scripts/
 │   ├── probe-env.*            环境探测
+│   ├── prereq-check.*         前置条件盘点（哪些自己能补、哪些要用户配合）
 │   ├── render-templates.*     模板渲染
 │   ├── verify-home-path.*     逐级验收
 │   ├── select-ports.*         端口选择

@@ -4,7 +4,7 @@
 > and failure troubleshooting.
 > It works for humans and for Agents alike.
 
-**Three disciplines that run through the whole procedure**:
+**Four disciplines that run through the whole procedure**:
 
 1. After changing anything, run the corresponding verification items, **and attach one piece of
    evidence from a non-local source**.
@@ -13,14 +13,42 @@
 3. Once path prefixes, domains and certificates are set, **do not change them** — the client
    address is compiled into the installer package, and old versions silently point at the
    wrong path.
+4. **Fill the gaps yourself where you can**: install what is missing, then verify it.
+   For what only the user can provide (a domain, a router password, an API token, a screen
+   to click), ask **once**, and spell out *why it is needed → what to do → how we confirm it
+   worked*. Where an alternative exists, state the cost and let the user choose.
 
 ---
 
-## Stage 0: Probe and Decide
+## Stage 0: Prerequisites, Probe and Decide
 
-**Preconditions**: an always-on machine with Docker installed, or with the intention to install it.
+**Preconditions**: an always-on machine. Whether Docker is installed does not matter — an
+uninstalled Docker is one of the gaps this stage is supposed to close.
 
-### 0.1 Run the environment probe
+### 0.1 Inventory the gaps first
+
+Go through `skills/setup-local-homelab/references/00-prerequisites.md` and sort everything
+that is missing into three buckets:
+
+| Bucket | Examples | What to do |
+|---|---|---|
+| **A · You fill it** | Docker, Go, MySQL, acme.sh, directories, shared network, random passwords | **Install it and verify it** — do not hand it back to the user |
+| **B · User assists** | Domain, router/ONT admin password, DNS API token, screens to click | **Ask once**: why it is needed → what to do → how we confirm it worked |
+| **C · Has a fallback** | No domain, no Cloudflare account, machine behind CGNAT | State the cost, let the user choose — do not decide their attack surface for them |
+
+Installing software and changing system configuration affect the user's machine:
+read out what you are about to install and get confirmation first.
+
+The inventory script already encodes every one of those pass conditions — run it first
+instead of guessing:
+
+```bash
+bash scripts/prereq-check.sh              # print the checklist
+bash scripts/prereq-check.sh --write      # write prereq-checklist.md
+# Windows: powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1 [-Write]
+```
+
+### 0.2 Run the environment probe
 
 ```bash
 bash scripts/probe-env.sh
@@ -31,7 +59,7 @@ ports already in use, traces of a reverse proxy / port mapping, free disk space,
 and a **list of open questions that need your decision** (for example: do you have a domain,
 who is your DNS provider, is the house behind double NAT).
 
-### 0.2 Make three decisions
+### 0.3 Make three decisions
 
 Open the three decision trees in `docs/architecture.md` and settle each one:
 
@@ -41,7 +69,7 @@ Open the three decision trees in `docs/architecture.md` and settle each one:
 | Split-horizon DNS | `true` / `false` | Whether the house can reach its own public mapped port over the internal network |
 | Certificate method | `letsencrypt-dns01` / `http01` / `selfsigned` | Whether 80/443 is reachable |
 
-### 0.3 Fill in the config
+### 0.4 Fill in the config
 
 ```bash
 cp templates/homelab.env.example homelab.env
@@ -54,6 +82,16 @@ A value left empty in `homelab.env` will fail at some later step in an ugly way.
 
 **How to confirm**: all TODOs are gone, and `DOMAIN`, `LAN_IP`, `PUBLIC_IP`,
 `DOCKER_BIN`, `GATEWAY_HTTPS_PORT` all have values.
+
+### 0.5 Hand over a prerequisites checklist
+
+Copy `templates/prereq-checklist.template.md`, fill it in, and give it to the user:
+what you already fixed (with the verification output), what still needs them
+(with the steps and how to confirm), and what the fallback is if they would rather not
+(with its cost).
+
+**Keep working on the parts that do not depend on their answer** — the checklist is not
+a reason to stall the whole deployment.
 
 ---
 

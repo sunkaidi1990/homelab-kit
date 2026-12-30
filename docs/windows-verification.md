@@ -1,9 +1,18 @@
 # Windows 侧验证
 
-> 本项目有 5 个 PowerShell 脚本。Windows 特有的行为（注册计划任务、绑 53 端口、
+> 本项目有 6 个 PowerShell 脚本。Windows 特有的行为（注册计划任务、绑 53 端口、
 > 防火墙规则、PowerShell 5.1 的编码）**只能在 Windows 上验证**。
 >
 > 这一页分三层说清楚：**在哪台机器上、跑什么命令、看到什么算过。**
+>
+> **只想快速知道结果？** 在 Windows 上跑这一条：
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+> ```
+>
+> 它一次跑完全部六组检查，末尾给「通过 N 项 / 失败 N 项 / 跳过 N 项」的汇总，
+> 并把完整输出写进 `verify-windows.log`。把那个日志贴回 issue 就行。
 
 ---
 
@@ -22,6 +31,8 @@ bash scripts/verify-ps-syntax.sh     # L1：解析 + BOM 检查
 bash scripts/verify-ps-parity.sh     # L2：两版渲染器对拍
 ```
 
+L3 的检查也进仓库了，Windows 上跑 `scripts\verify-windows.ps1` 即可（见第四节）。
+
 ---
 
 ## 二、L1 · 语法解析
@@ -39,9 +50,10 @@ OK    prereq-check.ps1           BOM  token 1767
 OK    probe-env.ps1              BOM  token 2121
 OK    render-templates.ps1       BOM  token 2107
 OK    verify-home-path.ps1       BOM  token 2156
+OK    verify-windows.ps1         BOM  token 3228
 OK    install-windows.ps1        BOM  token 505
 
-结果: 5 个文件, 失败 0
+结果: 6 个文件, 失败 0
 ```
 
 **BOM 那一列必须全是 `BOM`**。PowerShell 5.1 读无 BOM 的中文文件会按 ANSI 解码，
@@ -84,7 +96,65 @@ bash scripts/verify-ps-parity.sh
 
 ## 四、L3 · 真机验收
 
-### 4.0 先确认 PowerShell 版本
+### 4.0 一条命令跑完
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+```
+
+**不需要任何配置**：脚本自己造一份临时 `homelab.env` + `routes.tsv`（跑完删掉），
+不碰你的真实配置，也不碰 `C:\ProgramData\homelab`。
+
+它跑六组检查：
+
+| 组 | 查什么 | 判定 |
+|---|---|---|
+| 1 语法 + BOM | 仓库里每个 `.ps1` 都能被解析器读懂，且带 UTF-8 BOM | 有解析错误或缺 BOM → FAIL |
+| 2 probe-env | 环境探测脚本实跑 | 退出码非 0 → FAIL |
+| 3 prereq-check | 前置条件盘点脚本实跑 | 退出码非 0 → FAIL |
+| 4 渲染产物 | 用临时配置跑渲染器，逐条断言产物内容 | 见下 |
+| 5 Windows 专属 | 计划任务触发器/身份/重启策略、UDP 53、网关端口、防火墙 | 见下 |
+| 6 Docker | CLI、引擎、共享网络 `homelab-net` | 引擎没响应 → FAIL |
+
+第 4 组断言的东西（都是踩过才知道的坑）：
+
+- 三个产物都生成了
+- 没有 `@@` 占位符残留
+- 产物是 **UTF-8 无 BOM + LF**（BOM 和 CRLF 都会让 nginx 报错）
+- `server_name` 是配置的域名
+- `ssl_certificate` 是**容器内路径** `/etc/letsencrypt/live/<域名>/fullchain.pem`，
+  不是宿主路径（填成宿主路径 nginx 直接起不来）
+- `location` 与 `proxy_pass` 的尾斜杠**成对出现**（只给一边加斜杠，后端会收到 `//api/hello`）
+- compose 里容器名、9443→443 端口映射、`external: true`、证书挂载路径都在
+
+第 5 组在非 Windows 上会全部标 `SKIP`，所以这个脚本在 Linux/macOS 上也能当冒烟测试跑。
+
+**结果怎么读**：
+
+```
+  OK    全部 .ps1 可解析且带 BOM —— 6 个文件
+  FAIL  触发器是「计算机启动时」—— 实际是 MSFT_TaskLogonTrigger —— 重启后没人登录就不会起
+  SKIP  计划任务 Homelab LanDns —— 还没注册（跑 install-windows.ps1）
+
+========================================
+ 结果：通过 14 项，失败 1 项，跳过 5 项
+========================================
+```
+
+- `OK` —— 通过
+- `FAIL` —— 真问题，按提示改
+- `SKIP` —— 环境不具备（比如还没装 Docker、还没注册计划任务），不是错误
+
+完整输出同时写进 `verify-windows.log`（仓库根目录，已在 `.gitignore` 里）。
+**把这个文件贴回 issue/PR**，比截图有用得多。
+
+日志路径可以指定：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1 -LogFile D:\out\verify.log
+```
+
+### 4.1 PowerShell 版本
 
 | 版本 | 怎么来的 | 注意 |
 |---|---|---|
@@ -92,9 +162,17 @@ bash scripts/verify-ps-parity.sh
 | **7.x** | `winget install Microsoft.PowerShell` | 默认 UTF-8 无 BOM；`pwsh` 不是 `powershell` |
 
 **脚本在两个版本下都要能跑。** 先用自带的 5.1 跑一遍（那是别人机器上的默认），
-有条件再用 7 跑一遍。
+有条件再用 7 跑一遍：
 
-### 4.1 `scripts\probe-env.ps1`
+```powershell
+pwsh -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+```
+
+### 4.2 单项排查
+
+`verify-windows.ps1` 已经覆盖了下面每项。手工单跑只用于定位具体哪一步挂了。
+
+#### `scripts\probe-env.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\probe-env.ps1
@@ -107,7 +185,7 @@ powershell -ExecutionPolicy Bypass -File scripts\probe-env.ps1
 - **常见失败**：`Get-NetRoute` 在精简版系统上不存在 → 用 `route print 0.0.0.0` 手动看
 - **副作用**：加 `-Write` 会把探测到的值写回 `homelab.env`（原文件会留 `.bak`）
 
-### 4.2 `scripts\render-templates.ps1`
+#### `scripts\render-templates.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\render-templates.ps1
@@ -120,7 +198,7 @@ powershell -ExecutionPolicy Bypass -File scripts\render-templates.ps1
   **容器内路径，不是宿主路径**，填成宿主路径 nginx 起不来
 - **常见失败**：模板文件被记事本另存过 → 变成 ANSI → 占位符 `@@DOMAIN@@` 匹配不上
 
-### 4.3 `scripts\prereq-check.ps1`
+#### `scripts\prereq-check.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1
@@ -131,7 +209,7 @@ powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1
 - **判定**：Docker 那行是 ✅；B 段里不该出现你已经提供了的东西
 - **常见失败**：`-Write` 写的清单路径下有同名目录 → 先删旧文件
 
-### 4.4 `scripts\verify-home-path.ps1`
+#### `scripts\verify-home-path.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\verify-home-path.ps1
@@ -145,8 +223,10 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-home-path.ps1
 - **注意**：脚本用 `Write-Host` 输出（带颜色）。要存成文件得用重定向全流：
   `powershell -File scripts\verify-home-path.ps1 *>&1 | Out-File verify.txt`
   （只写 `> verify.txt` 在 5.1 上会拿到空文件）
+- **前置**：这个脚本要读真实的 `homelab.env`（`DOMAIN` / `LAN_IP` 等），
+  没填就退出。`verify-windows.ps1` 不跑它——它验的是部署结果，不是脚本本身。
 
-### 4.5 `templates\lan-dns\install-windows.ps1`
+#### `templates\lan-dns\install-windows.ps1`
 
 **必须管理员权限**（53 是特权端口）：
 
@@ -158,7 +238,7 @@ powershell -ExecutionPolicy Bypass -File templates\lan-dns\install-windows.ps1 `
 
 **期望**：任务计划程序里出现 `Homelab LanDns`，状态「正在运行」。
 
-**判定**（打开任务计划程序逐项看）：
+装完再跑一次 `verify-windows.ps1`，第 5 组会自动核这四项：
 
 - [ ] 触发器是「**计算机启动时**」，不是「登录时」——注册错了就是重启后没人登录就不起
 - [ ] 勾了「**不管用户是否登录都运行**」——没勾的话注销一次就没了
@@ -199,15 +279,27 @@ nslookup zzz-nonexistent-homelab-test.invalid 192.168.1.12   # 应 NXDOMAIN
 
 ## 六、验证记录留档
 
-跑完之后把结果贴进 issue 或 PR：
+跑完之后把结果贴进 issue 或 PR。`verify-windows.ps1` 已经把 PowerShell 版本、
+系统版本、全部检查结果写进 `verify-windows.log`，**直接贴那个文件**就行。
 
 ```
 $ bash scripts/verify-ps-syntax.sh
-结果: 5 个文件, 失败 0
+结果: 6 个文件, 失败 0
 
 $ bash scripts/verify-ps-parity.sh
 两份产物完全一致
 
+$ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+  OK    全部 .ps1 可解析且带 BOM —— 6 个文件
+  ...
+  FAIL  ...
+  SKIP  ...
+结果：通过 14 项，失败 1 项，跳过 5 项
+```
+
+手工跑的输出按这个格式贴：
+
+```
 $ powershell -ExecutionPolicy Bypass -File scripts\verify-home-path.ps1
   OK   ...
   FAIL ...

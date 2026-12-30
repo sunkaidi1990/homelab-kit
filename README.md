@@ -109,7 +109,7 @@ demo 用的是 18082 / 19443 端口和独立的容器名，
 
 ## 验证 PowerShell 脚本（不用装 PowerShell）
 
-仓库里有 5 个 `.ps1`。在任何有 Docker 的机器上都能做两层验证：
+仓库里有 6 个 `.ps1`。在任何有 Docker 的机器上都能做两层验证：
 
 ```bash
 bash scripts/verify-ps-syntax.sh    # 语法解析 + UTF-8 BOM 检查
@@ -117,7 +117,15 @@ bash scripts/verify-ps-parity.sh    # bash 版与 PowerShell 版渲染器逐字�
 ```
 
 真机验收（注册计划任务、绑 53 端口、防火墙规则）只能上 Windows，
-逐步命令见 [docs/windows-verification.md](docs/windows-verification.md)。
+Windows 上跑这一条就行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+```
+
+它一次跑完全部六组检查，末尾给「通过 N 项 / 失败 N 项 / 跳过 N 项」的汇总，
+并把完整输出写进 `verify-windows.log`。逐步命令见
+[docs/windows-verification.md](docs/windows-verification.md)。
 
 ---
 
@@ -182,6 +190,7 @@ homelab-kit/
 │   ├── verify-home-path.*     逐级验收
 │   ├── verify-ps-syntax.*     PowerShell 脚本语法解析检查（不需要装 PowerShell）
 │   ├── verify-ps-parity.*     bash 版与 PowerShell 版渲染器逐字节对拍
+│   ├── verify-windows.ps1     Windows 真机验收（一条命令跑完六组检查）
 │   ├── select-ports.*         端口选择
 │   ├── issue-cert.sh          证书签发（acme.sh）
 │   └── ddns-update.py         Cloudflare DDNS 更新

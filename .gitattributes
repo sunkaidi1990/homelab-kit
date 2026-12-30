@@ -1,0 +1,13 @@
+# 全部按 LF 检出。
+#
+# 为什么要显式写：Windows 上 git 默认 core.autocrlf=true，检出时会把 LF 转成 CRLF。
+# 后果不是「风格问题」，是实际故障：
+#   - nginx 配置模板里带上 CR，nginx 解析某些指令会报 unknown directive
+#   - 渲染器按 "`n" 切行再拼回去，CR 会一路带到产物里
+#   - shell 脚本在 WSL / Git Bash 下会因为 CRLF 报 "not found: $'\r'"
+# PowerShell 本身无所谓（CRLF 照样能跑），但 BOM 必须留，所以 BOM 由下面两条保证。
+* text=auto eol=lf
+
+# .ps1 必须是 UTF-8 带 BOM：PowerShell 5.1 读无 BOM 的中文文件会按 ANSI 解码 → 乱码。
+# BOM 是文件内容的一部分，git 的 eol 规范化不会碰它。
+*.ps1 text eol=lf

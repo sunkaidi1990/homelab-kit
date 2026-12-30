@@ -114,7 +114,7 @@ anything you are already running. Clean up with `bash examples/demo-app/run.sh d
 
 ## Verifying the PowerShell scripts (no PowerShell required)
 
-The repo ships 5 `.ps1` files. Two layers of verification work on any machine with Docker:
+The repo ships 6 `.ps1` files. Two layers of verification work on any machine with Docker:
 
 ```bash
 bash scripts/verify-ps-syntax.sh    # parse check + UTF-8 BOM check
@@ -122,7 +122,14 @@ bash scripts/verify-ps-parity.sh    # diff the bash and PowerShell renderers byt
 ```
 
 The on-the-box checks (registering the scheduled task, binding port 53, firewall rules)
-can only happen on Windows — step-by-step commands in
+can only happen on Windows — one command runs all of them:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+```
+
+It runs all six groups of checks, prints a "passed N / failed N / skipped N" summary at the
+end, and writes the full output to `verify-windows.log`. Step-by-step commands in
 [docs/windows-verification.md](docs/windows-verification.md).
 
 ---
@@ -191,6 +198,7 @@ homelab-kit/
 │   ├── verify-home-path.*     staged acceptance
 │   ├── verify-ps-syntax.*     parse-check the PowerShell scripts (no PowerShell needed)
 │   ├── verify-ps-parity.*     diff the bash and PowerShell renderers byte-for-byte
+│   ├── verify-windows.ps1     on-the-box acceptance on Windows (one command, six groups)
 │   ├── select-ports.*         port selection
 │   ├── issue-cert.sh          certificate issuance (acme.sh)
 │   └── ddns-update.py         Cloudflare DDNS updater

@@ -1,11 +1,20 @@
 # Verifying on Windows
 
-> This project ships 5 PowerShell scripts. Windows-specific behaviour (registering a
+> This project ships 6 PowerShell scripts. Windows-specific behaviour (registering a
 > scheduled task, binding port 53, firewall rules, PowerShell 5.1 encoding) **can only be
 > verified on Windows**.
 >
 > This page splits the work into three layers: **which machine you run it on, what command
 > you run, and what output counts as passing.**
+>
+> **Just want the result?** Run this one command on Windows:
+>
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+> ```
+>
+> It runs all six groups of checks, prints a "passed N / failed N / skipped N" summary at the
+> end, and writes the full output to `verify-windows.log`. Paste that log into an issue.
 
 ---
 
@@ -24,6 +33,8 @@ bash scripts/verify-ps-syntax.sh     # L1: parse + BOM check
 bash scripts/verify-ps-parity.sh     # L2: diff the two renderers
 ```
 
+L3 is in the repo too — run `scripts\verify-windows.ps1` on Windows (see section 4).
+
 ---
 
 ## 2. L1 · Parse check
@@ -41,9 +52,10 @@ OK    prereq-check.ps1           BOM  token 1767
 OK    probe-env.ps1              BOM  token 2121
 OK    render-templates.ps1       BOM  token 2107
 OK    verify-home-path.ps1       BOM  token 2156
+OK    verify-windows.ps1         BOM  token 3228
 OK    install-windows.ps1        BOM  token 505
 
-Result: 5 files, 0 failed
+Result: 6 files, 0 failed
 ```
 
 **Every BOM column must say `BOM`.** PowerShell 5.1 decodes a BOM-less file as ANSI,
@@ -88,7 +100,69 @@ that needs the real machine.
 
 ## 4. L3 · On the box
 
-### 4.0 First, which PowerShell?
+### 4.0 One command
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+```
+
+**No configuration needed**: the script builds its own throwaway `homelab.env` + `routes.tsv`
+in a temp directory (and deletes it afterwards). It never touches your real config or
+`C:\ProgramData\homelab`.
+
+It runs six groups of checks:
+
+| Group | What it checks | Verdict |
+|---|---|---|
+| 1 Parse + BOM | Every `.ps1` in the repo parses and carries a UTF-8 BOM | Parse error or missing BOM → FAIL |
+| 2 probe-env | The environment probe actually runs | Non-zero exit → FAIL |
+| 3 prereq-check | The prerequisite inventory actually runs | Non-zero exit → FAIL |
+| 4 Rendered output | Renders with a throwaway config and asserts the result | see below |
+| 5 Windows-only | Scheduled-task trigger/identity/restart, UDP 53, gateway ports, firewall | see below |
+| 6 Docker | CLI, engine, shared network `homelab-net` | Engine not responding → FAIL |
+
+What group 4 asserts (each one is a bug that only shows up after you hit it):
+
+- All three artefacts were produced
+- No `@@` placeholder left behind
+- The artefacts are **UTF-8 without BOM and LF only** (both a BOM and CRLF make nginx error out)
+- `server_name` is the configured domain
+- `ssl_certificate` is the **in-container path** `/etc/letsencrypt/live/<domain>/fullchain.pem`,
+  not a host path (a host path there means nginx cannot start)
+- `location` and `proxy_pass` have their trailing slashes **paired** (a slash on one side only
+  makes the backend receive `//api/hello`)
+- The compose file has the container name, the 9443→443 port mapping, `external: true`, and the
+  certificate mount
+
+Group 5 is skipped wholesale on non-Windows, so the script also works as a smoke test on
+Linux/macOS.
+
+**How to read the result**:
+
+```
+  OK    all .ps1 parse and carry a BOM — 6 files
+  FAIL  trigger is "at startup" — got MSFT_TaskLogonTrigger — after a reboot nobody logs in, so it never starts
+  SKIP  scheduled task Homelab LanDns — not registered yet (run install-windows.ps1)
+
+========================================
+ Result: 14 passed, 1 failed, 5 skipped
+========================================
+```
+
+- `OK` — passed
+- `FAIL` — a real problem; the line tells you what to fix
+- `SKIP` — the environment does not have it (Docker not installed, task not registered yet); not an error
+
+The full output is written to `verify-windows.log` in the repo root (already in `.gitignore`).
+**Paste that file into an issue/PR** — it is far more useful than a screenshot.
+
+To put the log somewhere else:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1 -LogFile D:\out\verify.log
+```
+
+### 4.1 Which PowerShell?
 
 | Version | Where it comes from | Watch out for |
 |---|---|---|
@@ -96,9 +170,18 @@ that needs the real machine.
 | **7.x** | `winget install Microsoft.PowerShell` | UTF-8 without BOM by default; the binary is `pwsh`, not `powershell` |
 
 **The scripts must work under both.** Run them with the built-in 5.1 first — that is what
-other people's machines will have — then with 7 if you can.
+other people's machines will have — then with 7 if you can:
 
-### 4.1 `scripts\probe-env.ps1`
+```powershell
+pwsh -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+```
+
+### 4.2 Checking one thing at a time
+
+`verify-windows.ps1` already covers everything below. Run a single script by hand only to
+isolate which step broke.
+
+#### `scripts\probe-env.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\probe-env.ps1
@@ -115,7 +198,7 @@ state, followed by the list of decisions you still have to make.
 - **Side effect**: adding `-Write` writes the detected values back into `homelab.env`
   (the original is kept as `.bak`)
 
-### 4.2 `scripts\render-templates.ps1`
+#### `scripts\render-templates.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\render-templates.ps1
@@ -129,7 +212,7 @@ powershell -ExecutionPolicy Bypass -File scripts\render-templates.ps1
 - **Common failure**: the template was re-saved from Notepad → it became ANSI →
   the `@@DOMAIN@@` placeholders no longer match
 
-### 4.3 `scripts\prereq-check.ps1`
+#### `scripts\prereq-check.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1
@@ -141,7 +224,7 @@ B-class items that need the user, the C-class fallbacks.
 - **Pass**: the Docker row says ✅; nothing you already provided shows up in the B section
 - **Common failure**: a stale file with the same name in the output directory → delete it first
 
-### 4.4 `scripts\verify-home-path.ps1`
+#### `scripts\verify-home-path.ps1`
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\verify-home-path.ps1
@@ -159,8 +242,11 @@ prints in Chinese, `待验证`, meaning "needs a human to check" — and a summa
   you must redirect all streams:
   `powershell -File scripts\verify-home-path.ps1 *>&1 | Out-File verify.txt`
   (plain `> verify.txt` gives you an empty file on 5.1)
+- **Prerequisite**: this script reads your real `homelab.env` (`DOMAIN` / `LAN_IP` and so
+  on) and exits if they are empty. `verify-windows.ps1` does not run it — that one checks
+  the deployment result, not the script itself.
 
-### 4.5 `templates\lan-dns\install-windows.ps1`
+#### `templates\lan-dns\install-windows.ps1`
 
 **Requires administrator rights** (53 is a privileged port):
 
@@ -172,7 +258,7 @@ powershell -ExecutionPolicy Bypass -File templates\lan-dns\install-windows.ps1 `
 
 **Expected**: a task named `Homelab LanDns` in Task Scheduler, state "Running".
 
-**Pass** (open Task Scheduler and check each box):
+Run `verify-windows.ps1` again afterwards — group 5 checks these four for you:
 
 - [ ] The trigger is "**At startup**", not "At log on" — the wrong one means the service
       does not come back after a reboot until somebody logs in
@@ -218,15 +304,27 @@ The installer registers "At startup". Open Task Scheduler and confirm it —
 
 ## 6. Filing the result
 
-Paste this into an issue or a PR:
+Paste the result into an issue or a PR. `verify-windows.ps1` already writes the PowerShell
+version, the Windows version and every check into `verify-windows.log`, so **paste that file**.
 
 ```
 $ bash scripts/verify-ps-syntax.sh
-Result: 5 files, 0 failed
+Result: 6 files, 0 failed
 
 $ bash scripts/verify-ps-parity.sh
 the two outputs are identical
 
+$ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
+  OK    all .ps1 parse and carry a BOM — 6 files
+  ...
+  FAIL  ...
+  SKIP  ...
+Result: 14 passed, 1 failed, 5 skipped
+```
+
+When you ran something by hand, paste it like this:
+
+```
 $ powershell -ExecutionPolicy Bypass -File scripts\verify-home-path.ps1
   OK   ...
   FAIL ...

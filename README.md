@@ -1,0 +1,227 @@
+# homelab-kit
+
+> 把「在自己家里的一台机器上搭一套对外可达的自托管服务」这件事，
+> 变成任何 AI Agent 都能照着执行的标准化流程。
+> macOS / Windows / Linux 通用。
+
+[English](README.en.md) · [架构](docs/architecture.md) · [部署 SOP](docs/deployment-sop.md) · [踩坑库](docs/pitfalls.md) · [贡献指南](CONTRIBUTING.md)
+
+---
+
+## 它解决什么问题
+
+绝大多数「在本地跑一个服务并让外面能访问」的教程都假设你有一台 VPS。
+但家用宽带 + 一台常开的电脑其实也能做，而且更快、更便宜、不用备案。
+难点不在技术，而在于**每个家庭的差异都藏在细节里**：
+
+| 差异点 | 你家的情况 | 别人家的情况 |
+|---|---|---|
+| NAT 层数 | 光猫 + 路由器双重 NAT | 可能只有一层，支持 NAT 回环 |
+| ISP 封端口 | 443/80 被封，只能用 9443 | 443 畅通 |
+| 证书签发 | 80/443 不通，只能 DNS-01 | HTTP-01 就够 |
+| 公网 IP | 动态、会变，要 DDNS | 可能静态 |
+| 运行时 | Docker Desktop 在 `/Applications` 下，不在 PATH | 装在 `C:\Program Files` |
+| 自启 | launchd LaunchAgent | 任务计划程序 / 服务 |
+
+这些差异如果散落在几十个脚本和文档里，每换一个环境就要重新推导一遍。
+**这个项目把它们全部收敛到一个配置文件 `homelab.env`**，再配一个生成器，
+让 Agent 只需要做三件事：探测环境 → 填配置 → 执行步骤。
+
+---
+
+## 三条核心原则
+
+### 1. 配置正确 ≠ 通路真的通
+
+这是整个项目最重要的一条。
+「路由器 DHCP 已配好 + 容器监听 0.0.0.0:53」看起来全对，实际可能是断的——
+Docker Desktop 的端口转发器**不转发来自局域网的 UDP 查询**，
+容器里的 dnsmasq 收不到家里任何设备的请求，而且不报任何错。
+
+所以本项目所有验收都强制要求**附一条非本机来源的实测证据**：
+
+```
+DNS 查询日志（证明设备确实查了）
+   → 网关访问日志（证明请求确实到了，200）
+      → 业务数据（证明结果正确）
+```
+
+### 2. 差异集中，逻辑共用
+
+`homelab.env` + `routes.tsv` 是仅有的两处需要按环境修改的地方。
+nginx 网关配置、compose 文件、自启服务定义都由 `scripts/render-templates.*` 从这两处生成。
+
+### 3. 每个结论都要有证据
+
+任何「已修好」都必须能回答：怎么验的？验的是不是同一个东西？
+本项目的验收脚本不接受「我配了就是这样」，只接受实际探测结果。
+
+---
+
+## 快速开始（给人类）
+
+```bash
+git clone <this-repo> homelab-kit
+cd homelab-kit
+
+# 1) 探测环境，生成一份填好的配置骨架
+bash scripts/probe-env.sh                      # Windows: powershell -File scripts\probe-env.ps1
+cp templates/homelab.env.example homelab.env   # Windows: copy
+cp templates/routes.tsv.example routes.tsv
+$EDITOR homelab.env routes.tsv                # 填掉所有 TODO
+
+# 2) 生成配置
+bash scripts/render-templates.sh               # Windows: powershell -File scripts\render-templates.ps1
+
+# 3) 起服务
+$COMPOSE_CMD -f $HOMELAB_ROOT/gateway/docker-compose.yml up -d
+
+# 4) 验收（必须过）
+bash scripts/verify-home-path.sh
+```
+
+分阶段的完整步骤见 [docs/deployment-sop.md](docs/deployment-sop.md)。
+
+---
+
+## 先跑一下 demo（30 秒）
+
+不确定这套东西对你有没有用？先跑 demo。它会自己起一个假后端、一个网关，
+把**路径前缀路由、TLS、后端隔离**三条真跑一遍并逐条验收：
+
+```bash
+bash examples/demo-app/run.sh up
+```
+
+```
+  OK   网关已就绪
+  OK   HTTP /health -> ok
+  OK   strip 模式：前缀被剥掉，后端收到 /api/hello
+  OK   prefix 模式：前缀原样透传，后端自己剥
+  OK   TLS 入口（:19443）同样通
+  OK   后端没有对外监听点（只有网关能访问）
+```
+
+demo 用的是 18082 / 19443 端口和独立的容器名，
+**不会碰到你已经在跑的任何东西**。清理：`bash examples/demo-app/run.sh down`。
+
+---
+
+## 快速开始（给 Agent）
+
+把这个仓库里的技能目录装进你的 Agent 技能目录：
+
+```
+skills/setup-local-homelab/   →  ~/.qoder-cn/skills/setup-local-homelab/
+                                或 ~/.claude/skills/setup-local-homelab/
+                                或其他 Agent 的 skills 目录
+```
+
+然后对 Agent 说：
+
+> 用 setup-local-homelab 技能，在我的机器上搭一套本地服务器。
+
+技能会引导 Agent 依次完成：环境探测 → 填 `homelab.env` → 选入口方案 →
+起网关 → 签证书 → 配分流 DNS → 配自启 → 逐级验收。
+每一步都有明确的判定条件和失败排查路径。
+
+**注意**：涉及改路由器设置、装系统服务、创建账号这些动作时，
+Agent 应当把配置读出来给用户确认后再动手，而不是自己拍板。
+
+---
+
+## 仓库结构
+
+```
+homelab-kit/
+├── README.md / README.en.md
+├── CONTRIBUTING.md / CONTRIBUTING.en.md
+├── LICENSE
+├── docs/
+│   ├── architecture.md        通用架构与入口方案决策树
+│   ├── deployment-sop.md      分阶段部署 SOP（Agent 执行手册）
+│   ├── os-setup.md            macOS / Windows 逐项落地对照
+│   ├── pitfalls.md            踩坑库（真实故障，含成因与判定方法）
+│   ├── verification.md        验收方法论
+│   └── security.md            暴露面、自启与密钥的安全代价
+│   （每个 .md 都有对应的 .en.md）
+├── skills/setup-local-homelab/
+│   ├── SKILL.md               给 Agent 读的技能
+│   └── references/            每个阶段的详细操作与排查
+├── templates/
+│   ├── homelab.env.example    唯一配置源
+│   ├── routes.tsv.example     路径前缀路由表
+│   ├── gateway/               nginx 网关模板
+│   ├── app/                   compose / env 模板
+│   ├── lan-dns/               分流 DNS 源码 + 双平台安装脚本
+│   └── services/              macOS launchd / Windows 计划任务模板
+├── scripts/
+│   ├── probe-env.*            环境探测
+│   ├── render-templates.*     模板渲染
+│   ├── verify-home-path.*     逐级验收
+│   ├── select-ports.*         端口选择
+│   ├── issue-cert.sh          证书签发（acme.sh）
+│   └── ddns-update.py         Cloudflare DDNS 更新
+└── examples/demo-app/         最小可跑示例（一条命令验证全链路）
+```
+
+---
+
+## 架构一览
+
+```
+                    公网
+                      │
+              ┌───────┴────────┐
+              │                │
+        路由器端口映射      Cloudflare Tunnel（可选方案）
+        公网IP:9443        边缘 → 本机
+              │                │
+              └───────┬────────┘
+                      ▼
+              本机 nginx 网关
+              （单域名 + 路径前缀分发）
+         ┌────────┬────────┬────────┐
+         ▼        ▼        ▼        ▼
+      /api/   /ai-api/  /sa-api/  /downloads/
+         │        │        │        │
+      业务后端  业务后端  业务后端  静态目录
+                      │
+              ┌───────┴────────┐
+              ▼                ▼
+        本地 MySQL        文件存储（落盘 / S3）
+```
+
+一个域名、多个应用，靠**路径前缀**区分，不再为每个应用申请子域名。
+详见 [docs/architecture.md](docs/architecture.md)。
+
+---
+
+## 哪些部分跟操作系统无关
+
+| 组件 | 可移植性 |
+|---|---|
+| 架构与决策树、路径前缀路由、nginx 配置 | 完全可移植 |
+| 分流 DNS 的 Go 源码 | 跨平台编译即可（mac / windows / linux） |
+| 验收方法论与踩坑库 | 完全可移植 |
+| Docker Compose 结构 | 完全可移植 |
+| 开机自启、电源管理、证书签发 | 需要按 [docs/os-setup.md](docs/os-setup.md) 换对应实现 |
+| 分流 DNS 的系统服务注册 | 需要按平台换（launchd / 任务计划程序） |
+
+---
+
+## 贡献
+
+欢迎补充你踩过的坑。提交前请跑一遍 `scripts/verify-home-path.sh`，
+并确保**没有把你的域名、IP、密码、SSID、密钥路径写进任何文件**——
+详见 [docs/security.md](docs/security.md) 的去敏清单。
+
+## 免责声明
+
+本项目只提供方法与脚本，不替你做任何决定。
+公网暴露一个服务意味着把攻击面搬到了你家网络里，
+请自行评估 [docs/security.md](docs/security.md) 里列出的每一项。
+
+## License
+
+MIT

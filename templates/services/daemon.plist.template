@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS 用户级 LaunchAgent 模板。
+
+  复制到 ~/Library/LaunchAgents/ 后把 @@LABEL@@ 等占位符换掉。
+
+  两点注意：
+  1) 用户级 Agent **不登录就不加载**。必须开机就跑的服务（分流 DNS、
+     需要 root 的）要放 /Library/LaunchDaemons/，系统级不需要登录。
+  2) launchd 要的是前台进程。**不要给服务加 --daemonize**，
+     守护化会让 launchd 以为它秒退并反复拉。
+
+  加载：
+    plutil -lint ~/Library/LaunchAgents/@@LABEL@@.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/@@LABEL@@.plist
+    launchctl list | grep @@LABEL@@          # 第一列是 PID，不是 - 才算起来
+    launchctl kickstart -k gui/$(id -u)/@@LABEL@@
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>@@LABEL@@</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>@@PROGRAM@@</string>
+        <string>@@ARG1@@</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- SuccessfulExit=false：崩溃自动拉起，正常退出（0）不偷偷复活，便于维护 -->
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>15</integer>
+
+    <key>WorkingDirectory</key>
+    <string>@@WORKDIR@@</string>
+
+    <key>StandardOutPath</key>
+    <string>@@LOGDIR@@/@@LABEL@@.log</string>
+    <key>StandardErrorPath</key>
+    <string>@@LOGDIR@@/@@LABEL@@.err</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <!-- GUI 应用由 LaunchServices 启动，环境里没有 TERM。
+             某些 CLI 缺 TERM 时不去连本地守护进程，而是尝试拉起 GUI 并失败，
+             调用方就看到「服务没运行」。补上它。 -->
+        <key>TERM</key>
+        <string>xterm-256color</string>
+    </dict>
+</dict>
+</plist>

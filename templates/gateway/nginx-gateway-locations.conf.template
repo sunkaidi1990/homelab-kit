@@ -1,0 +1,12 @@
+# 共享 location 片段：HTTP(80) 与 HTTPS(443) 两个 server 块共用。
+# map $http_upgrade 由 nginx-gateway.conf 的 http 级 map 提供。
+# 本文件由 scripts/render-templates.sh 生成，请改 routes.tsv 而不是改这里。
+
+# 健康探针：不走后端，验收脚本用它判断网关本身活着
+location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+}
+
+@@LOCATION_BLOCK@@

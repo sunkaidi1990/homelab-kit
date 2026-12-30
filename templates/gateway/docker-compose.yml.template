@@ -1,0 +1,25 @@
+services:
+  homelab-gateway:
+    image: nginx:alpine
+    container_name: @@CONTAINER_NAME@@
+    restart: unless-stopped
+    ports:
+      # 局域网明文：只绑本机，不对外
+      - "127.0.0.1:@@HTTP_PORT@@:80"
+      # 公网 TLS：路由器端口映射指向这里
+      - "@@HTTPS_PORT@@:443"
+    volumes:
+      # 单文件 bind mount 在宿主侧原地改写后，容器里可能仍是半截旧副本。
+      # 改完配置要重建容器，只 reload 会应用旧的坏副本。
+      - ./nginx-gateway.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx-gateway-locations.conf:/etc/nginx/gateway-locations.conf:ro
+      - @@CERT_DIR@@:/etc/letsencrypt:ro
+    networks:
+      - homelab-net
+
+networks:
+  homelab-net:
+    # 外部网络：网关和所有后端容器共用一个，由 `docker network create homelab-net` 建一次。
+    # 不能写成 compose 自管网络——那样网络名会被加上项目名前缀，
+    # 后端 compose 用 external:true 就再也连不上（两个 compose 项目各建各的）。
+    external: true

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Windows 计划任务模板（系统级，无需登录）。
+
+  复制成 <name>.xml 后把 @@ 占位符换掉，然后：
+    Register-ScheduledTask -Xml (Get-Content .\mydaemon.xml) -TaskName "Homelab MyDaemon"
+    Restart-ScheduledTask -TaskName "Homelab MyDaemon"
+
+  三个关键点：
+  1) 触发器是 **AtStartup**（计算机启动时），不是 AtLogOn。
+     用户级任务不登录就不跑——Docker Desktop 这类 GUI 应用同理。
+  2) RunLevel Highest + SYSTEM 账号：能绑 53 这类特权端口。
+  3) RestartOnFailure：崩了自己起来。RestartInterval 1 分钟。
+-->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>@@DESCRIPTION@@</Description>
+    <URI>\\@@TASKNAME@@</URI>
+  </RegistrationInfo>
+  <Triggers>
+    <BootTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT30S</Delay>
+    </BootTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>S-1-5-18</UserId>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>7</Priority>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>999</Count>
+    </RestartOnFailure>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>@@PROGRAM@@</Command>
+      <Arguments>@@ARGUMENTS@@</Arguments>
+      <WorkingDirectory>@@WORKDIR@@</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>

@@ -1,0 +1,8 @@
+# lan-dns 覆盖表：每行 域名=IPv4，# 开头是注释。
+# 子域名自动命中（与 dnsmasq address= 同语义）：
+# 写了 home.example.com，api.home.example.com 也会命中。
+#
+# 这份表是「家里设备把域名解析到哪台内网机器」的唯一真相。
+# 改完记得重载服务并确认日志里有新查询。
+
+home.example.com=192.168.1.12

@@ -1,0 +1,29 @@
+# 应用 compose 模板
+# 复制到 $HOMELAB_ROOT/apps/<app>/docker-compose.yml 后按需修改。
+# 变量名请对照应用源码里的实际 key，写错了会被静默忽略。
+
+services:
+  @@APP@@-backend:
+    image: eclipse-temurin:17-jre
+    container_name: @@APP@@-backend
+    restart: unless-stopped
+    env_file: .env
+    # 首选：不发布端口，网关通过 homelab-net 用容器名访问。
+    # 确实要从宿主机直连时才解注释，且只绑 127.0.0.1 —— 绝不绑 0.0.0.0。
+    # ports:
+    #   - "127.0.0.1:@@PORT@@:8080"
+    volumes:
+      - ./@@APP@@.jar:/opt/app.jar:ro
+      - ./data/uploads:/app/uploads
+      - ./logs:/app/logs
+    command: ["java", "-jar", "/opt/app.jar"]
+    extra_hosts:
+      # Docker Desktop（macOS/Windows）原生有 host.docker.internal，不用这行。
+      # 只有 Linux 版 Docker Engine 需要。
+      - "host.docker.internal:host-gateway"
+    networks:
+      - homelab-net
+
+networks:
+  homelab-net:
+    external: true

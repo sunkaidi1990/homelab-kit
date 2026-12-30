@@ -1,0 +1,19 @@
+# demo 后端：跟网关共用 homelab-net，网关用容器名访问。
+#
+# 关键点：**不发布端口**。
+# 后端在局域网里没有任何监听点，只有网关能碰到它。
+# 这也是真实应用应该照抄的写法（见 docs/security.md 第一节）。
+
+services:
+  demo-app:
+    image: nginx:alpine
+    container_name: demo-app
+    restart: unless-stopped
+    volumes:
+      - ./app.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - homelab-net
+
+networks:
+  homelab-net:
+    external: true

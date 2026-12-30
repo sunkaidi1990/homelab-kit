@@ -145,7 +145,7 @@ if (-not $MySqlBin) {
 $wslCmd = Get-Command wsl.exe -ErrorAction SilentlyContinue
 $bashCmd = Get-Command bash.exe -ErrorAction SilentlyContinue
 if (-not $wslCmd -and -not $bashCmd) {
-    Add-Row "acme.sh" ([char]0x274C) "没装 —— Windows 上要装 WSL 或 Git Bash 再跑 acme.sh：curl https://get.acme.sh | sh -s email=<你的邮箱>"
+    Add-Row "acme.sh" ([char]0x274C) "没装 —— Windows 上要装 WSL 或 Git Bash 再跑 acme.sh：curl https://get.acme.sh \| sh -s email=<你的邮箱>"
 } else {
     $hasAcme = $false
     if ($wslCmd) {
@@ -159,7 +159,7 @@ if (-not $wslCmd -and -not $bashCmd) {
     if ($hasAcme) {
         Add-Row "acme.sh" ([char]0x2705) "已安装（WSL / Git Bash）"
     } else {
-        Add-Row "acme.sh" ([char]0x274C) "WSL / Git Bash 里没装 —— curl https://get.acme.sh | sh -s email=<你的邮箱>，签完把证书拷回 Windows 给 nginx 用"
+        Add-Row "acme.sh" ([char]0x274C) "WSL / Git Bash 里没装 —— curl https://get.acme.sh \| sh -s email=<你的邮箱>，签完把证书拷回 Windows 给 nginx 用"
     }
 }
 
@@ -178,9 +178,12 @@ if ($DockerBin) {
 # 6) 运行目录
 $Root = Get-Cfg "HOMELAB_ROOT"
 if (-not $Root) { $Root = "C:/ProgramData/homelab" }
+# 用字符串拼接而不是 Join-Path：HOMELAB_ROOT 可能是 "C:/ProgramData/homelab" 这种
+# 带盘符的路径，Join-Path 会去解析那个盘符，在没有该盘符的系统上直接抛错。
+$RootTrimmed = $Root.TrimEnd('/', '\')
 $missing = @()
 foreach ($d in @("gateway", "apps", "config", "data", "logs", "scripts")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $Root $d))) { $missing += $d }
+    if (-not (Test-Path -LiteralPath "$RootTrimmed/$d")) { $missing += $d }
 }
 if ($missing.Count -eq 0) {
     Add-Row "运行目录" ([char]0x2705) "$Root 下 6 个目录都在"

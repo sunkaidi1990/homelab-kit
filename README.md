@@ -107,6 +107,20 @@ demo 用的是 18082 / 19443 端口和独立的容器名，
 
 ---
 
+## 验证 PowerShell 脚本（不用装 PowerShell）
+
+仓库里有 5 个 `.ps1`。在任何有 Docker 的机器上都能做两层验证：
+
+```bash
+bash scripts/verify-ps-syntax.sh    # 语法解析 + UTF-8 BOM 检查
+bash scripts/verify-ps-parity.sh    # bash 版与 PowerShell 版渲染器逐字节对拍
+```
+
+真机验收（注册计划任务、绑 53 端口、防火墙规则）只能上 Windows，
+逐步命令见 [docs/windows-verification.md](docs/windows-verification.md)。
+
+---
+
 ## 快速开始（给 Agent）
 
 把这个仓库里的技能目录装进你的 Agent 技能目录：
@@ -147,6 +161,7 @@ homelab-kit/
 │   ├── os-setup.md            macOS / Windows 逐项落地对照
 │   ├── pitfalls.md            踩坑库（真实故障，含成因与判定方法）
 │   ├── verification.md        验收方法论
+│   ├── windows-verification.md Windows 侧验证（语法 / 对拍 / 真机三层）
 │   └── security.md            暴露面、自启与密钥的安全代价
 │   （每个 .md 都有对应的 .en.md）
 ├── skills/setup-local-homelab/
@@ -165,6 +180,8 @@ homelab-kit/
 │   ├── prereq-check.*         前置条件盘点（哪些自己能补、哪些要用户配合）
 │   ├── render-templates.*     模板渲染
 │   ├── verify-home-path.*     逐级验收
+│   ├── verify-ps-syntax.*     PowerShell 脚本语法解析检查（不需要装 PowerShell）
+│   ├── verify-ps-parity.*     bash 版与 PowerShell 版渲染器逐字节对拍
 │   ├── select-ports.*         端口选择
 │   ├── issue-cert.sh          证书签发（acme.sh）
 │   └── ddns-update.py         Cloudflare DDNS 更新

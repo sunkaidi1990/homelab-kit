@@ -112,6 +112,21 @@ anything you are already running. Clean up with `bash examples/demo-app/run.sh d
 
 ---
 
+## Verifying the PowerShell scripts (no PowerShell required)
+
+The repo ships 5 `.ps1` files. Two layers of verification work on any machine with Docker:
+
+```bash
+bash scripts/verify-ps-syntax.sh    # parse check + UTF-8 BOM check
+bash scripts/verify-ps-parity.sh    # diff the bash and PowerShell renderers byte-for-byte
+```
+
+The on-the-box checks (registering the scheduled task, binding port 53, firewall rules)
+can only happen on Windows — step-by-step commands in
+[docs/windows-verification.md](docs/windows-verification.md).
+
+---
+
 ## Quick start (for agents)
 
 Install the skill directory from this repo into your agent's skills directory:
@@ -155,6 +170,7 @@ homelab-kit/
 │   ├── os-setup.md            macOS / Windows item-by-item mapping
 │   ├── pitfalls.md            pitfall library (real failures, causes, detection)
 │   ├── verification.md        acceptance methodology
+│   ├── windows-verification.md  verifying on Windows (parse / parity / on-the-box)
 │   └── security.md            exposure, autostart and secret-handling costs
 │   (every .md has a matching .en.md)
 ├── skills/setup-local-homelab/
@@ -173,6 +189,8 @@ homelab-kit/
 │   ├── prereq-check.*         prerequisites inventory (what you can fix, what needs the user)
 │   ├── render-templates.*     template rendering
 │   ├── verify-home-path.*     staged acceptance
+│   ├── verify-ps-syntax.*     parse-check the PowerShell scripts (no PowerShell needed)
+│   ├── verify-ps-parity.*     diff the bash and PowerShell renderers byte-for-byte
 │   ├── select-ports.*         port selection
 │   ├── issue-cert.sh          certificate issuance (acme.sh)
 │   └── ddns-update.py         Cloudflare DDNS updater

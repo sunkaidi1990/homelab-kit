@@ -124,6 +124,10 @@ powershell -File scripts\verify-home-path.ps1        # Windows
 
 **退出码非 0 表示有硬失败项。** 「待验证」项表示证据不足，需要人工补。
 
+> Windows 上验的是**另一件事**：PowerShell 脚本本身对不对、能不能跑。
+> 分三层（语法解析 / 与 bash 版对拍 / 真机验收），
+> 见 [Windows 侧验证](windows-verification.md)。
+
 ---
 
 ## 四、每次改动的最小回归

@@ -149,3 +149,17 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 | 换证书 | L5 |
 | 改后端 | L2 + L4 |
 | 改自启 / 电源 | **真重启一次**，10 分钟后从家里以外打 L5 |
+
+---
+
+## 脚本本身的验证（跟部署无关）
+
+改完 `.ps1` 之后，先证明它是对的，再谈部署：
+
+```bash
+bash scripts/verify-ps-syntax.sh    # 语法解析 + UTF-8 BOM 检查（不需要装 PowerShell）
+bash scripts/verify-ps-parity.sh    # bash 版与 PowerShell 版渲染器逐字节对拍
+```
+
+**Windows 专属的行为（注册计划任务、绑 53 端口、防火墙规则）只能在真机上验。**
+逐条命令见 `docs/windows-verification.md`。

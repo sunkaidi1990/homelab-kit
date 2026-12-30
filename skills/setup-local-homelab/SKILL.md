@@ -165,6 +165,7 @@ Docker 运行时、MySQL、电源与睡眠设置。
 ### 阶段 7：验收
 
 `scripts/verify-home-path.sh` + `docs/verification.md` 的 L0–L5。
+改过 `.ps1` 的话，先跑 `scripts/verify-ps-syntax.sh` 与 `scripts/verify-ps-parity.sh`。
 
 **最终判定**：从**家里以外**的机器（云主机 / 异地 NAS / 手机流量）
 能打开公网入口，返回 200，证书有效。

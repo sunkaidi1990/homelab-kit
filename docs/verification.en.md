@@ -130,6 +130,10 @@ It does four things:
 **A non-zero exit code means there are hard failures.** "To be verified" items mean the
 evidence is insufficient and a human has to fill it in.
 
+> On Windows you are verifying something else: whether the PowerShell scripts themselves
+> are correct and runnable. Three layers (parse / parity with the bash version / on the
+> real machine) — see [Verifying on Windows](windows-verification.md).
+
 ---
 
 ## 4. Minimal Regression for Every Change

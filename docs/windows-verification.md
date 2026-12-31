@@ -323,6 +323,21 @@ $ powershell -ExecutionPolicy Bypass -File scripts\verify-home-path.ps1
 Windows 版本号（`$PSVersionTable.PSVersion`）和系统版本也一并贴上——
 同一个脚本在 5.1 和 7 上行为不同是常事。
 
+### 已知的真机记录
+
+这套脚本在真 Windows 机器上跑过，结论如下：
+
+| 项 | 结果 |
+|---|---|
+| 平台 | Windows 10 22H2（build 22621）/ Windows PowerShell 5.1 / 非管理员 |
+| L1 语法解析 + BOM | 6 个文件，全部可解析、全部带 BOM |
+| L2 与 bash 版对拍 | 两份产物逐字节一致 |
+| L3 真机验收 | 通过 14 项，失败 0 项，跳过 7 项 |
+
+跳过的那 7 项是「这台机器上还没装」造成的：lan-dns 没装（计划任务、进程、UDP 53、
+防火墙 4 项），Docker 没装（CLI 1 项），网关没跑（端口 2 项）。
+装上 lan-dns 与 Docker 之后再跑一次，这几项会从 SKIP 变成强制检查。
+
 ---
 
 ## 相关

@@ -350,6 +350,22 @@ Result: 1 failed, 2 pending
 Include the PowerShell version (`$PSVersionTable.PSVersion`) and the Windows version —
 the same script behaving differently on 5.1 and 7 is normal.
 
+### A Known On-the-box Record
+
+These scripts have been run on a real Windows machine:
+
+| Item | Result |
+|---|---|
+| Platform | Windows 10 22H2 (build 22621) / Windows PowerShell 5.1 / not elevated |
+| L1 parse + BOM | 6 files, all parse, all carry a BOM |
+| L2 parity with the bash renderer | the two outputs are byte-for-byte identical |
+| L3 on the box | 14 passed, 0 failed, 7 skipped |
+
+All 7 skips come from things that were not installed on that machine: lan-dns
+(the task, the process, UDP 53 and the firewall rule), Docker (the CLI), and the gateway
+(the two ports). Install lan-dns and Docker and run it again — those checks turn into
+mandatory ones.
+
 ---
 
 ## See also

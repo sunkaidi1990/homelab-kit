@@ -5,6 +5,8 @@ description: 在自己家里的常开机器（Mac mini / 台式机 / 笔记本�
 
 # 在本机搭建自托管的本地服务器
 
+> 中文 · [English](SKILL.en.md)
+
 ## 这个技能要产出什么
 
 一套跑在用户自己机器上的、对公网可达的服务栈，以及一份可复现的配置。
@@ -124,7 +126,7 @@ Docker 运行时、MySQL、电源与睡眠设置。
    tunnel 模式是在 Cloudflare Dashboard 加一条 Published application 路由。
 2. 路由器端口映射：`公网端口` → `<LAN_IP>:<GATEWAY_HTTPS_PORT>`。
    双重 NAT 时**光猫也要配**。同时给这台机器设 **DHCP 静态绑定**。
-3. `scripts/ddns-update.sh` 持续更新 A 记录（受 `cert-ready` 标记保护）。
+3. `scripts/ddns-update.py` 持续更新 A 记录（受 `cert-ready` 标记保护）。
 
 **判定**：`dig +short @<公网DNS> <DOMAIN> A` 等于当前公网 IP。
 

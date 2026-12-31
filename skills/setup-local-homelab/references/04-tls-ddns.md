@@ -1,5 +1,7 @@
 # 04 · 证书与 DDNS
 
+> 中文 · [English](04-tls-ddns.en.md)
+
 ---
 
 ## 证书
@@ -105,7 +107,7 @@ Cloudflare Dashboard → Networking → Tunnels → 选中隧道 → 路由 →
 不一样就更新 A 记录。
 
 ```bash
-scripts/ddns-update.sh          # 手动跑一次
+scripts/ddns-update.py          # 手动跑一次
 ```
 
 要点：

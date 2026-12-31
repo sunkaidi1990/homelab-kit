@@ -1,5 +1,7 @@
 # 02 · 配置契约
 
+> 中文 · [English](02-config.en.md)
+
 > 只有两个文件需要按环境修改：`homelab.env` 和 `routes.tsv`。
 > 其余所有配置都由它们生成。
 

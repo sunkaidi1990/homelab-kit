@@ -1,5 +1,7 @@
 # 00 · 前置条件盘点与补齐
 
+> 中文 · [English](00-prerequisites.en.md)
+
 > 部署中途停下来，最常见的原因不是技术难，而是**缺一样东西**：
 > 没装 Docker、没有域名、不知道路由器密码、DNS API Token 没建、机器在 CGNAT 后面。
 >

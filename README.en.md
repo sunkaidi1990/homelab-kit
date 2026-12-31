@@ -191,6 +191,16 @@ skills/setup-local-homelab/   →  ~/.qoder-cn/skills/setup-local-homelab/
                                 or your agent's equivalent
 ```
 
+The skill ships in two languages. **Install either one** — they correspond file for file:
+
+| Version | Files | Use it when |
+|---|---|---|
+| Chinese | `skills/setup-local-homelab/SKILL.md` + `references/*.md` | your agent or users work in Chinese |
+| English | `skills/setup-local-homelab/SKILL.en.md` + `references/*.en.md` | your agent or users work in English |
+
+> The English `SKILL.en.md` keeps the Chinese trigger phrases in its frontmatter, so a
+> Chinese-speaking user asking for "搭个本地服务器" still triggers the English skill.
+
 Then tell the agent:
 
 > Use the setup-local-homelab skill to build a local server on my machine.
@@ -228,8 +238,8 @@ homelab-kit/
 │   └── security.md            exposure, autostart and secret-handling costs
 │   (every .md has a matching .en.md)
 ├── skills/setup-local-homelab/
-│   ├── SKILL.md               the skill, written for agents
-│   └── references/            per-stage detail and troubleshooting
+│   ├── SKILL.md / SKILL.en.md  the skill, written for agents (both languages)
+│   └── references/             per-stage detail and troubleshooting (both languages)
 ├── templates/
 │   ├── homelab.env.example    the single source of configuration
 │   ├── routes.tsv.example     path-prefix routing table

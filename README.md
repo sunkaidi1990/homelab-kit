@@ -171,13 +171,23 @@ lan-dns 没装 → 计划任务、53 端口、防火墙跳过；Docker 没装 �
 
 ## 快速开始（给 Agent）
 
-把这个仓库里的技能目录装进你的 Agent 技能目录：
+这个仓库里的技能目录装进你的 Agent 技能目录：
 
 ```
 skills/setup-local-homelab/   →  ~/.qoder-cn/skills/setup-local-homelab/
                                 或 ~/.claude/skills/setup-local-homelab/
                                 或其他 Agent 的 skills 目录
 ```
+
+技能有中英两个版本，**装哪个都行**，内容一一对应：
+
+| 版本 | 文件 | 什么时候用 |
+|---|---|---|
+| 中文 | `skills/setup-local-homelab/SKILL.md` + `references/*.md` | 你的 Agent 或用户以中文为主 |
+| English | `skills/setup-local-homelab/SKILL.en.md` + `references/*.en.md` | 你的 Agent 或用户以英文为主 |
+
+> 英文版的 `SKILL.en.md` frontmatter 里同时留了中文触发短语，
+> 所以中文用户说「搭个本地服务器」时英文版技能照样能被触发。
 
 然后对 Agent 说：
 
@@ -213,8 +223,8 @@ homelab-kit/
 │   └── security.md            暴露面、自启与密钥的安全代价
 │   （每个 .md 都有对应的 .en.md）
 ├── skills/setup-local-homelab/
-│   ├── SKILL.md               给 Agent 读的技能
-│   └── references/            每个阶段的详细操作与排查
+│   ├── SKILL.md / SKILL.en.md  给 Agent 读的技能（中英两版）
+│   └── references/             每个阶段的详细操作与排查（中英两版）
 ├── templates/
 │   ├── homelab.env.example    唯一配置源
 │   ├── routes.tsv.example     路径前缀路由表

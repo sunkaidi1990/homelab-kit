@@ -36,7 +36,15 @@ Real domains must be removed.
 ### 2. Docs must stay bilingual
 
 The Chinese doc is `docs/xxx.md`, the English one is `docs/xxx.en.md`.
+Skill files follow the same rule: `skills/setup-local-homelab/SKILL.md` ↔ `SKILL.en.md`,
+`references/xxx.md` ↔ `references/xxx.en.md`.
 **Change one, change the other.** A stale English doc is worse than no English doc.
+Internal links in the English versions must point at the English files (`docs/xxx.en.md`);
+script paths stay exactly as they are.
+
+When translating, do not edit the content while you are at it: code blocks, commands,
+config key names and pitfall numbers must correspond character for character with the
+Chinese version — `坑 47` becomes `pitfall 47`, `坑号` becomes `Pitfall #`.
 
 Comments inside scripts and templates should be bilingual too (one Chinese line,
 one English line), because whoever reads the script often knows only one of them.

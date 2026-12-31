@@ -35,7 +35,13 @@ grep -rniE '/Users/|/home/[a-z]+/|C:\\\\Users' --exclude-dir=.git .  # 家目录
 ### 2. 文档必须双语同步
 
 中文文档是 `docs/xxx.md`，英文是 `docs/xxx.en.md`。
+技能文件同理：`skills/setup-local-homelab/SKILL.md` ↔ `SKILL.en.md`，
+`references/xxx.md` ↔ `references/xxx.en.md`。
 **改了一份就要改另一份**，否则英文读者会拿到过期信息——这比没有英文更糟。
+英文版的内部链接要指向英文版文件（`docs/xxx.en.md`），脚本路径保持原样。
+
+翻译时不要顺手改内容：代码块、命令、配置键名、坑号必须与中文版逐字对应，
+英文版里 `坑 47` 写成 `pitfall 47`，`坑号` 写成 `Pitfall #`。
 
 脚本和模板里的注释也请用中英双语（一行中文、一行英文），
 因为读脚本的人经常只懂其中一种。

@@ -64,6 +64,10 @@ nginx 网关配置、compose 文件、自启服务定义都由 `scripts/render-t
 git clone <this-repo> homelab-kit
 cd homelab-kit
 
+# 0) 先盘点缺什么 —— 能自己装的现在就装，别往后拖
+bash scripts/prereq-check.sh                   # Windows: powershell -File scripts\prereq-check.ps1
+bash scripts/prereq-check.sh --write           # 顺便写一份清单交给用户
+
 # 1) 探测环境，生成一份填好的配置骨架
 bash scripts/probe-env.sh                      # Windows: powershell -File scripts\probe-env.ps1
 cp templates/homelab.env.example homelab.env   # Windows: copy
@@ -77,8 +81,13 @@ bash scripts/render-templates.sh               # Windows: powershell -File scrip
 $COMPOSE_CMD -f $HOMELAB_ROOT/gateway/docker-compose.yml up -d
 
 # 4) 验收（必须过）
-bash scripts/verify-home-path.sh
+bash scripts/verify-home-path.sh               # Windows: powershell -File scripts\verify-home-path.ps1
 ```
+
+`prereq-check` 会把缺口分成三类：**自己能补的直接补**（Docker、数据库、目录、
+共享网络）、**必须用户配合的一次性列清**（域名、后台密码、API Token）、
+**有替代方案的说明代价让用户选**（CGNAT、没域名）。
+清单交出去之后继续做不依赖用户回复的部分，不要整体停摆。
 
 分阶段的完整步骤见 [docs/deployment-sop.md](docs/deployment-sop.md)。
 
@@ -107,25 +116,56 @@ demo 用的是 18082 / 19443 端口和独立的容器名，
 
 ---
 
+## 装完之后的验收顺序
+
+装完不等于能用。验收是**从内往外一层层确认**，顺序不能反：
+
+| 层 | 查什么 | 判定 |
+|---|---|---|
+| L0 环境 | Docker 在跑、磁盘内存够、睡眠已禁用 | `prereq-check` 的缺口都补上了 |
+| L1 宿主机服务 | MySQL、分流 DNS 在监听且功能正常 | 进程在、端口在听、功能探测通过 |
+| L2 网关 | 走局域网能打开，每个路径前缀命中正确后端 | HTTP 200，且没串后端 |
+| L3 分流 DNS | 家里设备真的在用这台 DNS | **DNS 日志里有非本机来源的查询** |
+| L4 局域网客户端 | 真实手机能访问 | 手机浏览器打开内网地址，返回 200 |
+| L5 公网端到端 | 从家里以外能访问 | 返回 200，证书有效 |
+
+**L0–L4 都是本机视角，只能证明「服务在跑」。**
+L3 那一行要特别看：本机 `dig` 查出来的记录不算数，
+必须排除本机来源，只认家里设备发来的查询。
+
+**最终判定只有一个**：从家里以外的机器（云主机 / 异地 NAS / 手机流量）
+打开 `https://<DOMAIN>:<GATEWAY_HTTPS_PORT>/`，返回 200，证书有效。
+家里测不出公网路径——光猫没有 NAT 回环。
+
+逐项清单、命令和「改完什么要重跑哪几层」见
+[docs/verification.md](docs/verification.md)。
+
+---
+
 ## 验证 PowerShell 脚本（不用装 PowerShell）
 
-仓库里有 6 个 `.ps1`。在任何有 Docker 的机器上都能做两层验证：
+仓库里有 6 个 `.ps1`，分三层验。前两层在任何有 Docker 的机器上都能做：
 
 ```bash
-bash scripts/verify-ps-syntax.sh    # 语法解析 + UTF-8 BOM 检查
-bash scripts/verify-ps-parity.sh    # bash 版与 PowerShell 版渲染器逐字节对拍
+bash scripts/verify-ps-syntax.sh    # L1 语法解析 + UTF-8 BOM 检查
+bash scripts/verify-ps-parity.sh    # L2 bash 版与 PowerShell 版渲染器逐字节对拍
 ```
 
-真机验收（注册计划任务、绑 53 端口、防火墙规则）只能上 Windows，
-Windows 上跑这一条就行：
+第三层是 Windows 真机（注册计划任务、绑 53 端口、防火墙规则），一条命令跑完全部六组检查：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
 ```
 
-它一次跑完全部六组检查，末尾给「通过 N 项 / 失败 N 项 / 跳过 N 项」的汇总，
-并把完整输出写进 `verify-windows.log`。逐步命令见
-[docs/windows-verification.md](docs/windows-verification.md)。
+末尾给「通过 N 项 / 失败 N 项 / 跳过 N 项」，完整输出写进 `verify-windows.log`。
+
+**「跳过」不是「通过」**：跳过表示这台机器上还没装对应的东西——
+lan-dns 没装 → 计划任务、53 端口、防火墙跳过；Docker 没装 → CLI 跳过；
+网关没跑 → 端口检查跳过。装上之后重跑一次，这几项会变成强制检查。
+
+真机跑过一次的结果（Windows 10 22H2 / PowerShell 5.1 / 非管理员）：
+**通过 14 项，失败 0 项，跳过 7 项**，跳过的都是那台机器上没装的。
+逐步命令见 [docs/windows-verification.md](docs/windows-verification.md)。
 
 ---
 

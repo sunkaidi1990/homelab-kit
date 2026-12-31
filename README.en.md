@@ -69,6 +69,10 @@ only actual probe results.
 git clone <this-repo> homelab-kit
 cd homelab-kit
 
+# 0) Inventory what is missing — install what you can install, right now
+bash scripts/prereq-check.sh                   # Windows: powershell -File scripts\prereq-check.ps1
+bash scripts/prereq-check.sh --write           # also write a checklist to hand to the user
+
 # 1) Probe the environment, get a pre-filled config skeleton
 bash scripts/probe-env.sh                      # Windows: powershell -File scripts\probe-env.ps1
 cp templates/homelab.env.example homelab.env   # Windows: copy
@@ -82,8 +86,14 @@ bash scripts/render-templates.sh               # Windows: powershell -File scrip
 $COMPOSE_CMD -f $HOMELAB_ROOT/gateway/docker-compose.yml up -d
 
 # 4) Verify (must pass)
-bash scripts/verify-home-path.sh
+bash scripts/verify-home-path.sh               # Windows: powershell -File scripts\verify-home-path.ps1
 ```
+
+`prereq-check` sorts the gaps into three buckets: **what it can fix itself gets fixed**
+(Docker, the database, directories, the shared network), **what only the user can supply
+gets listed once** (domain, router password, API token), and **what has a substitute gets
+a cost explained so the user can choose** (CGNAT, no domain).
+After handing over the checklist, keep going on the parts that do not wait for a reply.
 
 The full staged procedure is in [docs/deployment-sop.md](docs/deployment-sop.md).
 
@@ -112,25 +122,62 @@ anything you are already running. Clean up with `bash examples/demo-app/run.sh d
 
 ---
 
+## Acceptance after the install
+
+Installed does not mean working. Acceptance goes **layer by layer from the inside out**,
+and the order matters:
+
+| Layer | What it checks | Pass condition |
+|---|---|---|
+| L0 Environment | Docker running, disk/memory, sleep disabled | every gap `prereq-check` reported is closed |
+| L1 Host services | MySQL and the split DNS are listening and functional | process alive, port bound, functional probe passes |
+| L2 Gateway | reachable over the LAN, every path prefix hits the right backend | HTTP 200, no backend mix-ups |
+| L3 Split DNS | the household devices really are using this DNS | **the DNS log shows queries from a non-local source** |
+| L4 LAN client | a real phone can reach it | the phone's browser gets 200 |
+| L5 Public end-to-end | reachable from outside the home | 200, valid certificate |
+
+**L0–L4 are all seen from the host, so they only prove "the service is running".**
+L3 deserves a closer look: a record your own `dig` produced does not count —
+the local source has to be excluded and only queries from household devices count.
+
+**There is exactly one final verdict**: from a machine outside the home (a cloud host, an
+offsite NAS, a phone on mobile data) open
+`https://<DOMAIN>:<GATEWAY_HTTPS_PORT>/`, get 200, and the certificate is valid.
+The home network cannot test the public path — the ONT has no NAT loopback.
+
+The per-layer checklists, the commands and "which layers to re-run after which change"
+are in [docs/verification.md](docs/verification.md).
+
+---
+
 ## Verifying the PowerShell scripts (no PowerShell required)
 
-The repo ships 6 `.ps1` files. Two layers of verification work on any machine with Docker:
+The repo ships 6 `.ps1` files, verified in three layers. The first two work on any
+machine with Docker:
 
 ```bash
-bash scripts/verify-ps-syntax.sh    # parse check + UTF-8 BOM check
-bash scripts/verify-ps-parity.sh    # diff the bash and PowerShell renderers byte-for-byte
+bash scripts/verify-ps-syntax.sh    # L1 parse check + UTF-8 BOM check
+bash scripts/verify-ps-parity.sh    # L2 diff the bash and PowerShell renderers byte-for-byte
 ```
 
-The on-the-box checks (registering the scheduled task, binding port 53, firewall rules)
-can only happen on Windows — one command runs all of them:
+The third layer is on the box itself (registering the scheduled task, binding port 53,
+firewall rules). One command runs all six groups of checks:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
 ```
 
-It runs all six groups of checks, prints a "passed N / failed N / skipped N" summary at the
-end, and writes the full output to `verify-windows.log`. Step-by-step commands in
-[docs/windows-verification.md](docs/windows-verification.md).
+It prints a "passed N / failed N / skipped N" summary at the end and writes the full
+output to `verify-windows.log`.
+
+**"Skipped" is not "passed"**: a skip means the thing is not installed on this machine —
+lan-dns missing → the scheduled task, port 53 and the firewall are skipped; Docker
+missing → the CLI is skipped; the gateway not running → the port checks are skipped.
+Install them and run it again, and those checks become mandatory.
+
+A real-machine run (Windows 10 22H2 / PowerShell 5.1 / not elevated):
+**14 passed, 0 failed, 7 skipped** — the skips were everything not installed there.
+Step-by-step commands in [docs/windows-verification.md](docs/windows-verification.md).
 
 ---
 

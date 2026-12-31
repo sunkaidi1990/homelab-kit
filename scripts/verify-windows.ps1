@@ -35,6 +35,19 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 输出被重定向到文件时按 UTF-8 写：中文 Windows 默认代码页是 936，
+# 不改的话父进程按 UTF-8 读回来全是乱码
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+# 任何没接住的错误都打印成一行人话，别只留一个退出码
+trap {
+    $msg = ""
+    try { $msg = [string]$_.Exception.Message } catch { }
+    [Console]::Error.WriteLine("verify-windows 内部错误: $msg")
+    try { [Console]::Error.WriteLine("  第 $($_.InvocationInfo.ScriptLineNumber) 行: " + ([string]$_.InvocationInfo.Line).Trim()) } catch { }
+    exit 1
+}
+
 $KitDir = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 if (-not $LogFile) { $LogFile = Join-Path $KitDir "verify-windows.log" }
 
@@ -119,7 +132,19 @@ try {
 # 子脚本调用：独立进程跑，exit 1 不影响本脚本
 # ---------------------------------------------------------------------------
 function Invoke-KitScript {
-    param([string]$Path, [string[]]$ScriptArgs = @())
+    param(
+        [string]$Path,
+        [string[]]$ScriptArgs = @(),
+        [hashtable]$ChildEnv = @{}
+    )
+
+    # 子脚本的配置路径走环境变量，不走命令行参数：
+    # 参数在 5.1 里要经过一层命令行引号解析，路径里有空格或中文就容易传歪
+    $saved = @{}
+    foreach ($k in $ChildEnv.Keys) {
+        $saved[$k] = [System.Environment]::GetEnvironmentVariable($k)
+        [System.Environment]::SetEnvironmentVariable($k, [string]$ChildEnv[$k], "Process")
+    }
 
     $outFile = [System.IO.Path]::GetTempFileName()
     $errFile = [System.IO.Path]::GetTempFileName()
@@ -134,15 +159,38 @@ function Invoke-KitScript {
             -NoNewWindow -Wait -PassThru `
             -RedirectStandardOutput $outFile -RedirectStandardError $errFile
 
+        # 子进程按 UTF-8 写输出（脚本里显式设过 OutputEncoding），这里也按 UTF-8 读
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
         $text = ""
-        if (Test-Path -LiteralPath $outFile) { $text += [System.IO.File]::ReadAllText($outFile) }
-        if (Test-Path -LiteralPath $errFile) { $text += [System.IO.File]::ReadAllText($errFile) }
+        if (Test-Path -LiteralPath $outFile) { $text += [System.IO.File]::ReadAllText($outFile, $utf8) }
+        if (Test-Path -LiteralPath $errFile) { $text += [System.IO.File]::ReadAllText($errFile, $utf8) }
         return @{ ExitCode = $proc.ExitCode; Output = $text }
     } catch {
         return @{ ExitCode = -1; Output = "调用失败: $($_.Exception.Message)" }
     } finally {
+        foreach ($k in $ChildEnv.Keys) {
+            [System.Environment]::SetEnvironmentVariable($k, $saved[$k], "Process")
+        }
         Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# 子进程的输出要进日志；失败时还要打到控制台：
+# 只写日志的话，用户贴回来的往往只有退出码，看不出根因
+function Show-ChildOutput {
+    param([string]$Text, [int]$Max = 12, [switch]$Console)
+
+    $lines = @($Text -split "`r?`n" | Where-Object { $_.Trim() })
+    $n = [Math]::Min($lines.Count, $Max)
+    for ($i = 0; $i -lt $n; $i++) {
+        Write-Log ("      " + $lines[$i].Trim())
+        if ($Console) { Write-Host ("      " + $lines[$i].Trim()) }
+    }
+    if ($lines.Count -gt $Max) {
+        $tail = "      …… 还有 " + ($lines.Count - $Max) + " 行，日志文件里有完整内容"
+        Write-Log $tail
+        if ($Console) { Write-Host $tail }
     }
 }
 
@@ -222,7 +270,7 @@ Say "== 2. probe-env.ps1 ==" "Cyan"
 $probePath = Join-Path $KitDir "scripts\probe-env.ps1"
 if (Test-Path -LiteralPath $probePath) {
     $r = Invoke-KitScript -Path $probePath
-    foreach ($l in ($r.Output -split "`r?`n")) { if ($l.Trim()) { Write-Log ("  " + $l) } }
+    Show-ChildOutput -Text $r.Output -Console:($r.ExitCode -ne 0)
     if ($r.ExitCode -eq 0) {
         Check-Ok -Name "probe-env 实跑通过" -Detail "退出码 0"
     } else {
@@ -241,11 +289,15 @@ Say "== 3. prereq-check.ps1 ==" "Cyan"
 $prePath = Join-Path $KitDir "scripts\prereq-check.ps1"
 if (Test-Path -LiteralPath $prePath) {
     $r = Invoke-KitScript -Path $prePath
-    foreach ($l in ($r.Output -split "`r?`n")) { if ($l.Trim()) { Write-Log ("  " + $l) } }
+    Show-ChildOutput -Text $r.Output -Console:($r.ExitCode -ne 0)
+    $produced = @($r.Output -split "`r?`n" | Where-Object { $_.Trim() }).Count
     if ($r.ExitCode -eq 0) {
-        Check-Ok -Name "prereq-check 实跑通过" -Detail "退出码 0"
+        Check-Ok -Name "prereq-check 实跑通过" -Detail "退出码 0，报告 $produced 行"
+    } elseif ($produced -ge 10) {
+        # 报告出来了但退出码不对：脚本内部有问题，但盘点的内容是对的
+        Check-Fail -Name "prereq-check 报告生成了但退出码异常" -Detail "退出码 $($r.ExitCode)，报告 $produced 行"
     } else {
-        Check-Fail -Name "prereq-check 实跑" -Detail "退出码 $($r.ExitCode)"
+        Check-Fail -Name "prereq-check 实跑" -Detail "退出码 $($r.ExitCode)，没有产出报告"
     }
 } else {
     Check-Skip -Name "prereq-check.ps1 不存在"
@@ -298,8 +350,8 @@ if (-not (Test-Path -LiteralPath $renderPath)) {
     )
     [System.IO.File]::WriteAllText($TempRoutes, (($routeLines -join "`n") + "`n"), $Utf8NoBom)
 
-    $r = Invoke-KitScript -Path $renderPath -ScriptArgs @("-EnvFile", $TempEnv, "-RoutesFile", $TempRoutes)
-    foreach ($l in ($r.Output -split "`r?`n")) { if ($l.Trim()) { Write-Log ("  " + $l) } }
+    $r = Invoke-KitScript -Path $renderPath -ChildEnv @{ HOMELAB_ENV = $TempEnv; HOMELAB_ROUTES = $TempRoutes }
+    Show-ChildOutput -Text $r.Output -Console:($r.ExitCode -ne 0)
 
     if ($r.ExitCode -ne 0) {
         Check-Fail -Name "render-templates 实跑" -Detail "退出码 $($r.ExitCode)"
@@ -393,11 +445,27 @@ if (-not $OnWindows) {
     Check-Skip -Name "网关端口" -Detail "非 Windows"
     Check-Skip -Name "防火墙规则" -Detail "非 Windows"
 } else {
-    # 5a. 计划任务
+    # 先判断 lan-dns 装没装。
+    # 没装的时候 53 端口没人监听是正常的 —— 把它判成 FAIL 是误报：
+    # 这台机器可能只是拿来验脚本的，不是目标服务器。
     $task = $null
     try { $task = Get-ScheduledTask -TaskName "Homelab LanDns" -ErrorAction Stop } catch { }
+
+    $dnsProc = @()
+    try {
+        $dnsProc = @(Get-CimInstance Win32_Process -ErrorAction Stop |
+            Where-Object { $_.Name -like "*lan-dns*" -or $_.CommandLine -like "*lan-dns*" })
+    } catch { }
+
+    $lanDnsInstalled = (($null -ne $task) -or ($dnsProc.Count -gt 0))
+
+    # 5a. 计划任务
     if (-not $task) {
-        Check-Skip -Name "计划任务 Homelab LanDns" -Detail "还没注册（跑 install-windows.ps1）"
+        if ($lanDnsInstalled) {
+            Check-Fail -Name "计划任务 Homelab LanDns" -Detail "lan-dns 在跑但计划任务没注册 —— 重启后不会自己起来"
+        } else {
+            Check-Skip -Name "计划任务 Homelab LanDns" -Detail "还没注册"
+        }
     } else {
         Check-Ok -Name "计划任务 Homelab LanDns 已注册"
 
@@ -450,23 +518,22 @@ if (-not $OnWindows) {
     }
 
     # 5b. 53 端口
-    $dnsProc = $null
-    try {
-        $dnsProc = Get-CimInstance Win32_Process -ErrorAction Stop |
-            Where-Object { $_.Name -like "*lan-dns*" -or $_.CommandLine -like "*lan-dns*" }
-    } catch { }
-    if ($dnsProc) {
+    if ($dnsProc.Count -gt 0) {
         Check-Ok -Name "lan-dns 进程在跑" -Detail "$($dnsProc.Count) 个"
+    } elseif ($lanDnsInstalled) {
+        Check-Fail -Name "lan-dns 进程" -Detail "计划任务在，但进程没跑"
     } else {
-        Check-Skip -Name "lan-dns 进程" -Detail "没在跑"
+        Check-Skip -Name "lan-dns 进程" -Detail "没在跑（lan-dns 没装）"
     }
 
     $udp53 = @()
     try { $udp53 = @(Get-NetUDPEndpoint -LocalPort 53 -ErrorAction Stop) } catch { }
     if ($udp53.Count -gt 0) {
         Check-Ok -Name "UDP 53 已绑定" -Detail "$($udp53.Count) 个端点"
-    } else {
+    } elseif ($lanDnsInstalled) {
         Check-Fail -Name "UDP 53 已绑定" -Detail "没有监听者 —— 家里设备用不了这台 DNS"
+    } else {
+        Check-Skip -Name "UDP 53 已绑定" -Detail "lan-dns 没装，53 端口本来就没人监听"
     }
 
     # 5c. 网关端口
@@ -489,8 +556,16 @@ if (-not $OnWindows) {
     if ($rules.Count -gt 0) {
         $enabled = @($rules | Where-Object { $_.Enabled -eq "True" }).Count
         Check-Ok -Name "防火墙规则" -Detail "$($rules.Count) 条，$enabled 条已启用"
+    } elseif ($lanDnsInstalled) {
+        Check-Fail -Name "防火墙规则" -Detail "lan-dns 装了但没放行 —— 家里别的设备会被挡在外面"
     } else {
-        Check-Skip -Name "防火墙规则" -Detail "没找到带 homelab 的规则"
+        Check-Skip -Name "防火墙规则" -Detail "lan-dns 没装，不该有规则"
+    }
+
+    if (-not $lanDnsInstalled) {
+        Say "  → 这台机器还没装 lan-dns，上面几项按「未安装」跳过，不算失败。"
+        Say "    装完 templates\lan-dns\install-windows.ps1 再跑一次本脚本，"
+        Say "    计划任务、53 端口和防火墙会变成强制项。"
     }
 }
 

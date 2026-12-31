@@ -785,3 +785,72 @@ The ports collide too.
 **Fix**: make both the container name and the ports configurable (`GATEWAY_CONTAINER_NAME`),
 and offset them when running a second instance. **Before you start, check `docker ps` to see
 whether something is already running.**
+
+---
+
+## 7. Windows Only
+
+### 50. An Empty Path Parameter Crashes the Whole Script on Windows PowerShell 5.1
+
+**Symptom**:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1
+# prints a bare exit code 1 and nothing else — you cannot tell which step blew up
+```
+
+**Root cause**: on 5.1, `Test-Path -LiteralPath ""` throws a parameter-binding error
+(`ValidateNotNullOrEmpty`), while 7.4 returns `$false`.
+The scripts start with `$ErrorActionPreference = "Stop"`, so that error becomes terminating
+→ exit code 1.
+Every branch where the path may be empty has to short-circuit first:
+
+```powershell
+if ($MySqlBin -and -not (Test-Path -LiteralPath $MySqlBin)) { ... }
+```
+
+**How to confirm**: the same script passes under `pwsh` and fails under `powershell` — that
+is this pitfall.
+
+**Fix**: every `.ps1` starts with a `trap` that turns an unhandled error into a readable
+message before exiting:
+
+```powershell
+trap {
+    [Console]::Error.WriteLine("prereq-check internal error: " + $_.Exception.Message)
+    [Console]::Error.WriteLine("  line $($_.InvocationInfo.ScriptLineNumber)")
+    exit 1
+}
+```
+
+There is one more of the same kind: `Join-Path "C:/ProgramData/homelab" "gateway"` resolves
+the drive letter `C:`, which throws on a machine that does not have that drive.
+Concatenate paths as strings instead: `"$root/gateway"`.
+
+### 51. Chinese Output Turns into Garbage After Being Redirected to a File on Windows
+
+**Symptom**: the script looks fine in the console, but a parent process captures stdout
+into a file and reads it back as garbage — or the Chinese comments in the config file come
+out as garbage.
+
+**Root cause**: two things stack up.
+A Chinese Windows code page is 936, and that is what `powershell` uses when it writes
+output into a pipe or a file, while the reader expects UTF-8 → garbage.
+And 5.1 decodes a BOM-less UTF-8 file as ANSI → the Chinese inside the file is already
+broken before anything is printed.
+
+**How to confirm**: it looks right in the console but turns into garbage after
+redirection → an encoding problem; the Chinese inside a config file prints as garbage → a
+read problem.
+
+**Fix**: force UTF-8 on the output side, and force UTF-8 when reading the config:
+
+```powershell
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+
+# read the config as UTF-8 on purpose; do not use Get-Content (5.1 decodes as ANSI)
+$text = [System.IO.File]::ReadAllText($EnvFile, (New-Object System.Text.UTF8Encoding($false)))
+```
+
+The `.ps1` files themselves must carry a UTF-8 BOM — without one, 5.1 parses them as ANSI,
+which corrupts the Chinese comments and can even fail to parse.
+

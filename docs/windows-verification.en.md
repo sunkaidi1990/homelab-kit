@@ -137,6 +137,19 @@ What group 4 asserts (each one is a bug that only shows up after you hit it):
 Group 5 is skipped wholesale on non-Windows, so the script also works as a smoke test on
 Linux/macOS.
 
+**How group 5 decides**: it first checks whether lan-dns is actually installed on this
+machine (the scheduled task is registered, or a `lan-dns` process is running):
+
+| Situation | Verdict |
+|---|---|
+| Nothing installed | everything is `SKIP`, plus a note to run `install-windows.ps1` and re-run |
+| Installed, but the task is not registered / the trigger is wrong / UDP 53 is not bound | `FAIL` — that is a real problem |
+
+**When a sub-script fails, its own error message is printed to the console** — you do not
+have to dig through the log. Groups 2, 3 and 4 are decided by actually running the
+sub-scripts, and their output is folded into this run's output, so the few indented lines
+right after "prereq-check exit code 1" are the actual cause.
+
 **How to read the result**:
 
 ```
@@ -152,6 +165,9 @@ Linux/macOS.
 - `OK` — passed
 - `FAIL` — a real problem; the line tells you what to fix
 - `SKIP` — the environment does not have it (Docker not installed, task not registered yet); not an error
+
+A FAIL is usually followed by a few indented lines — those are the sub-script's own error
+output. The "1 failed" count is not the useful part; read the lines under it.
 
 The full output is written to `verify-windows.log` in the repo root (already in `.gitignore`).
 **Paste that file into an issue/PR** — it is far more useful than a screenshot.

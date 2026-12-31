@@ -714,3 +714,66 @@ Conflict. The container name "/homelab-gateway" is already in use
 
 **修法**：容器名和端口都做成可配的（`GATEWAY_CONTAINER_NAME`），
 跑第二套实例时错开。**动手前先看 `docker ps` 有没有已经在跑的东西。**
+
+---
+
+## 七、Windows 专属
+
+### 50. Windows PowerShell 5.1 上空路径参数会把整个脚本带崩
+
+**现象**：
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\prereq-check.ps1
+# 只打印一行退出码 1，什么都没打印，看不出哪一步炸了
+```
+
+**根因**：5.1 的 `Test-Path -LiteralPath ""` 会抛参数绑定错误
+（`ValidateNotNullOrEmpty`），而 7.4 返回 `$false`。
+脚本开头是 `$ErrorActionPreference = "Stop"`，这个错误就成了终止性错误 → 退出码 1。
+凡是「路径可能为空」的分支都要先短路：
+
+```powershell
+if ($MySqlBin -and -not (Test-Path -LiteralPath $MySqlBin)) { ... }
+```
+
+**判定**：`pwsh` 跑同一个脚本过了、`powershell` 挂了，就是这个坑。
+
+**修法**：所有 `.ps1` 开头都加 `trap`，把没接住的错误打成人话再退出：
+
+```powershell
+trap {
+    [Console]::Error.WriteLine("prereq-check 内部错误: " + $_.Exception.Message)
+    [Console]::Error.WriteLine("  第 $($_.InvocationInfo.ScriptLineNumber) 行")
+    exit 1
+}
+```
+
+还有一处同类的：`Join-Path "C:/ProgramData/homelab" "gateway"`
+会去解析盘符 `C:`，在没有该盘符的机器上直接抛错。
+路径拼接一律用字符串拼接：`"$root/gateway"`。
+
+### 51. Windows 上中文输出重定向到文件后读回来是乱码
+
+**现象**：脚本在控制台看着正常，但父进程把 stdout 存到文件再读出来全是乱码，
+或者配置文件里的中文注释被读成乱码。
+
+**根因**：两件事叠加。
+中文 Windows 的默认代码页是 936，`powershell` 把输出写进管道/文件时用的就是这个代码页，
+而读文件的一方按 UTF-8 读 → 乱码。
+另外 5.1 读无 BOM 的 UTF-8 文件时默认按 ANSI 解码 → 文件里的中文直接坏掉。
+
+**判定**：控制台直接跑正常、重定向后乱码，是编码问题；
+配置里的中文在脚本里打印出来是乱码，是读取方式问题。
+
+**修法**：输出强制 UTF-8，读配置也强制 UTF-8：
+
+```powershell
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+
+# 读配置：显式按 UTF-8 读，别用 Get-Content（5.1 会按 ANSI 解）
+$text = [System.IO.File]::ReadAllText($EnvFile, (New-Object System.Text.UTF8Encoding($false)))
+```
+
+`.ps1` 脚本文件本身也要带 UTF-8 BOM —— 5.1 没有 BOM 就按 ANSI 解析，
+中文注释会坏，解析也可能直接报错。
+

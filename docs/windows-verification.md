@@ -129,6 +129,17 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
 
 第 5 组在非 Windows 上会全部标 `SKIP`，所以这个脚本在 Linux/macOS 上也能当冒烟测试跑。
 
+**第 5 组怎么判**：先看这台机器上到底装没装 lan-dns（计划任务注册了，或者 `lan-dns` 进程在跑）：
+
+| 情况 | 判定 |
+|---|---|
+| 什么都没装 | 全部 `SKIP`，并提示「装完 `install-windows.ps1` 再跑一次」 |
+| 装了，但计划任务没注册 / 触发器不对 / UDP 53 没监听 | `FAIL` —— 这才是真问题 |
+
+**子脚本失败时，它自己的报错会直接打到控制台**，不用再去翻日志：
+第 2、3、4 组都靠实跑子脚本得出结论，子脚本的输出会跟着打进这次验收的输出里，
+所以「`prereq-check 退出码 1`」后面紧跟着的那几行才是根因。
+
 **结果怎么读**：
 
 ```
@@ -144,6 +155,9 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
 - `OK` —— 通过
 - `FAIL` —— 真问题，按提示改
 - `SKIP` —— 环境不具备（比如还没装 Docker、还没注册计划任务），不是错误
+
+FAIL 后面通常还跟着几行缩进的内容 —— 那是子脚本自己打印的报错，
+别只看「失败 1 项」这个数字，往下看那几行才是要改的地方。
 
 完整输出同时写进 `verify-windows.log`（仓库根目录，已在 `.gitignore` 里）。
 **把这个文件贴回 issue/PR**，比截图有用得多。

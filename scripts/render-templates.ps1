@@ -19,6 +19,19 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 输出被重定向到文件时按 UTF-8 写：中文 Windows 默认代码页是 936，
+# 不改的话父进程按 UTF-8 读回来全是乱码
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+# 任何没接住的错误都打印成一行人话，别只留一个退出码
+trap {
+    $msg = ""
+    try { $msg = [string]$_.Exception.Message } catch { }
+    [Console]::Error.WriteLine("render-templates 内部错误: $msg")
+    try { [Console]::Error.WriteLine("  第 $($_.InvocationInfo.ScriptLineNumber) 行: " + ([string]$_.InvocationInfo.Line).Trim()) } catch { }
+    exit 1
+}
+
 $KitDir = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 if (-not $EnvFile) {
     if ($env:HOMELAB_ENV) { $EnvFile = $env:HOMELAB_ENV } else { $EnvFile = Join-Path $KitDir "homelab.env" }
@@ -73,7 +86,9 @@ function Expand-HomelabValue {
 }
 
 $cfg = @{}
-foreach ($line in (Get-Content -LiteralPath $EnvFile)) {
+# 显式按 UTF-8 读：5.1 默认按 ANSI 读，文件里的中文注释会变乱码
+$envText = [System.IO.File]::ReadAllText($EnvFile, (New-Object System.Text.UTF8Encoding($false)))
+foreach ($line in ($envText -split "`r?`n")) {
     if ($line -match '^\s*#') { continue }
     if ([string]::IsNullOrWhiteSpace($line)) { continue }
     if ($line -match '^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
@@ -89,14 +104,27 @@ foreach ($line in (Get-Content -LiteralPath $EnvFile)) {
         }
         $val = Expand-HomelabValue -Value $val -Table $cfg
         $cfg[$key] = $val
-        Set-Item -Path "env:$key" -Value $val
+        # 写进程环境变量只是给后面的脚本用，失败也不该让渲染崩掉
+        try { Set-Item -Path "env:$key" -Value $val } catch { }
     }
+}
+
+function Get-CfgValue {
+    param([string]$Name)
+
+    # 先看解析出来的表，再看进程环境变量：
+    # 前者是配置文件的权威值，后者是 dot-source 的等效物
+    if ($cfg.ContainsKey($Name)) {
+        $v = [string]$cfg[$Name]
+        if (-not [string]::IsNullOrEmpty($v)) { return $v }
+    }
+    return [System.Environment]::GetEnvironmentVariable($Name)
 }
 
 function Get-Required {
     param([string]$Name)
 
-    $v = [System.Environment]::GetEnvironmentVariable($Name)
+    $v = Get-CfgValue $Name
     if ([string]::IsNullOrEmpty($v)) {
         [Console]::Error.WriteLine("homelab.env 里没填 $Name")
         exit 1
@@ -107,7 +135,7 @@ function Get-Required {
 function Get-Optional {
     param([string]$Name, [string]$Default = "")
 
-    $v = [System.Environment]::GetEnvironmentVariable($Name)
+    $v = Get-CfgValue $Name
     if ([string]::IsNullOrEmpty($v)) { return $Default }
     return $v
 }
@@ -122,8 +150,11 @@ $ContainerName = Get-Optional "GATEWAY_CONTAINER_NAME" "homelab-gateway"
 # 桌面版 Docker 默认不在 PATH 里，提示里要用绝对路径
 $DockerBin = Get-Optional "DOCKER_BIN" "docker"
 
-$GwDir = Join-Path $Root "gateway"
-foreach ($d in @($GwDir, (Join-Path $Root "config"), (Join-Path $Root "logs"), (Join-Path $Root "data"))) {
+# 用字符串拼接而不是 Join-Path：HOMELAB_ROOT 可能是 "C:/ProgramData/homelab" 这种
+# 带盘符的路径，Join-Path 会去解析那个盘符，在没有该盘符的系统上直接抛错
+$RootTrimmed = $Root.TrimEnd('/', '\')
+$GwDir = "$RootTrimmed/gateway"
+foreach ($d in @($GwDir, "$RootTrimmed/config", "$RootTrimmed/logs", "$RootTrimmed/data")) {
     if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 }
 
@@ -140,7 +171,9 @@ $upstreamLines = @()
 $locationLines = @()
 $declaredUpstreams = @()
 
-foreach ($raw in (Get-Content -LiteralPath $RoutesFile)) {
+# 显式按 UTF-8 读：5.1 默认按 ANSI 读，文件里的中文注释会变乱码
+$routesText = [System.IO.File]::ReadAllText($RoutesFile, (New-Object System.Text.UTF8Encoding($false)))
+foreach ($raw in ($routesText -split "`r?`n")) {
     $line = $raw
     $hashIdx = $line.IndexOf("#")
     if ($hashIdx -ge 0) { $line = $line.Substring(0, $hashIdx) }
@@ -293,7 +326,7 @@ $splitDns = Get-Optional "SPLIT_DNS_ENABLED" "false"
 $lanIp = Get-Optional "LAN_IP" ""
 if ($splitDns -eq "true" -and $lanIp) {
     $hostsFile = Get-Optional "DNS_HOSTS_FILE" ""
-    if (-not $hostsFile) { $hostsFile = Join-Path $Root "config\lan-dns.hosts" }
+    if (-not $hostsFile) { $hostsFile = "$RootTrimmed/config/lan-dns.hosts" }
     $hostsDir = Split-Path -Parent $hostsFile
     if ($hostsDir -and -not (Test-Path -LiteralPath $hostsDir)) {
         New-Item -ItemType Directory -Force -Path $hostsDir | Out-Null
@@ -320,7 +353,9 @@ function Invoke-NativeCmd {
     $out = ""
     $code = -1
     $prev = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
+    # SilentlyContinue 而不是 Continue：5.1 里 native 命令写 stderr 会生成错误记录，
+    # EAP=Stop 时它会变成终止性错误，把整个脚本带崩
+    $ErrorActionPreference = "SilentlyContinue"
     try {
         $out = (& $Exe @Arguments 2>$null | Out-String)
         $code = $LASTEXITCODE

@@ -21,6 +21,19 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 输出被重定向到文件时按 UTF-8 写：中文 Windows 默认代码页是 936，
+# 不改的话父进程按 UTF-8 读回来全是乱码
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+# 任何没接住的错误都打印成一行人话，别只留一个退出码
+trap {
+    $msg = ""
+    try { $msg = [string]$_.Exception.Message } catch { }
+    [Console]::Error.WriteLine("prereq-check 内部错误: $msg")
+    try { [Console]::Error.WriteLine("  第 $($_.InvocationInfo.ScriptLineNumber) 行: " + ([string]$_.InvocationInfo.Line).Trim()) } catch { }
+    exit 1
+}
+
 $KitDir = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 if (-not $EnvFile) {
     if ($env:HOMELAB_ENV) { $EnvFile = $env:HOMELAB_ENV } else { $EnvFile = Join-Path $KitDir "homelab.env" }
@@ -32,7 +45,9 @@ $OutFile = Join-Path $KitDir "prereq-checklist.md"
 # ---------------------------------------------------------------------------
 $cfg = @{}
 if (Test-Path -LiteralPath $EnvFile) {
-    foreach ($line in (Get-Content -LiteralPath $EnvFile)) {
+    # 显式按 UTF-8 读：5.1 默认按 ANSI 读，文件里的中文注释会变乱码
+    $envText = [System.IO.File]::ReadAllText($EnvFile, (New-Object System.Text.UTF8Encoding($false)))
+    foreach ($line in ($envText -split "`r?`n")) {
         if ($line -match '^\s*#') { continue }
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         if ($line -match '^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
@@ -46,7 +61,8 @@ if (Test-Path -LiteralPath $EnvFile) {
                 }
             }
             $cfg[$key] = $val
-            Set-Item -Path "env:$key" -Value $val
+            # 写进程环境变量只是给后面的脚本用，失败也不该让盘点崩掉
+            try { Set-Item -Path "env:$key" -Value $val } catch { }
         }
     }
 }
@@ -62,7 +78,9 @@ function Invoke-NativeCmd {
     $out = ""
     $code = -1
     $prev = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
+    # SilentlyContinue 而不是 Continue：5.1 里 native 命令写 stderr 会生成错误记录，
+    # EAP=Stop 时它会变成终止性错误，把整个脚本带崩
+    $ErrorActionPreference = "SilentlyContinue"
     try {
         $out = (& $Exe @Arguments 2>$null | Out-String)
         $code = $LASTEXITCODE
@@ -126,7 +144,9 @@ if ($goCmd) {
 $MySqlBin = ""
 $myHome = Get-Cfg "MYSQL_HOME"
 if ($myHome) { $MySqlBin = (Join-Path $myHome "bin\mysql.exe") }
-if (-not (Test-Path -LiteralPath $MySqlBin)) {
+# 5.1 的 Test-Path 不接受空字符串（会抛参数绑定错误，把整个脚本带崩），
+# 所以空路径要先短路掉
+if ($MySqlBin -and -not (Test-Path -LiteralPath $MySqlBin)) {
     $myCmd = Get-Command mysql.exe -ErrorAction SilentlyContinue
     if ($myCmd) { $MySqlBin = $myCmd.Source }
 }

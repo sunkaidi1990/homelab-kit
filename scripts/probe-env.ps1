@@ -19,6 +19,19 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 输出被重定向到文件时按 UTF-8 写：中文 Windows 默认代码页是 936，
+# 不改的话父进程按 UTF-8 读回来全是乱码
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+# 任何没接住的错误都打印成一行人话，别只留一个退出码
+trap {
+    $msg = ""
+    try { $msg = [string]$_.Exception.Message } catch { }
+    [Console]::Error.WriteLine("probe-env 内部错误: $msg")
+    try { [Console]::Error.WriteLine("  第 $($_.InvocationInfo.ScriptLineNumber) 行: " + ([string]$_.InvocationInfo.Line).Trim()) } catch { }
+    exit 1
+}
+
 # 5.1 默认不启用 TLS 1.2，https 查询会直接握手失败
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -65,7 +78,9 @@ function Expand-HomelabValue {
 
 $cfg = @{}
 if (Test-Path -LiteralPath $EnvFile) {
-    foreach ($line in (Get-Content -LiteralPath $EnvFile)) {
+    # 显式按 UTF-8 读：5.1 默认按 ANSI 读，文件里的中文注释会变乱码
+    $envText = [System.IO.File]::ReadAllText($EnvFile, (New-Object System.Text.UTF8Encoding($false)))
+    foreach ($line in ($envText -split "`r?`n")) {
         if ($line -match '^\s*#') { continue }
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         if ($line -match '^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
@@ -81,7 +96,8 @@ if (Test-Path -LiteralPath $EnvFile) {
             }
             $val = Expand-HomelabValue -Value $val -Table $cfg
             $cfg[$key] = $val
-            Set-Item -Path "env:$key" -Value $val
+            # 写进程环境变量只是给后面的脚本用，失败也不该让探测崩掉
+            try { Set-Item -Path "env:$key" -Value $val } catch { }
         }
     }
 }
@@ -97,7 +113,9 @@ function Invoke-NativeCmd {
     $out = ""
     $code = -1
     $prev = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
+    # SilentlyContinue 而不是 Continue：5.1 里 native 命令写 stderr 会生成错误记录，
+    # EAP=Stop 时它会变成终止性错误，把整个脚本带崩
+    $ErrorActionPreference = "SilentlyContinue"
     try {
         $out = (& $Exe @Arguments 2>$null | Out-String)
         $code = $LASTEXITCODE

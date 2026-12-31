@@ -230,7 +230,7 @@ points at a different machine (pitfall 10).
 ### 3.3 DDNS
 
 ```bash
-bash scripts/ddns-update.sh
+python3 scripts/ddns-update.py
 ```
 
 Periodically updates the A record to the current public IP. **Protected by the `cert-ready` marker**.

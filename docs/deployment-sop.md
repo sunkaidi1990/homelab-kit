@@ -215,7 +215,7 @@ Published application 路由，填子域名 + Service URL `http://localhost:<por
 ### 3.3 DDNS
 
 ```bash
-bash scripts/ddns-update.sh
+python3 scripts/ddns-update.py
 ```
 
 定时更新 A 记录指向当前公网 IP。**受 `cert-ready` 标记保护**。

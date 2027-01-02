@@ -111,5 +111,6 @@ if ($info.LastTaskResult -eq 0) {
 Write-Host ""
 Write-Host "下一步："
 Write-Host "  1) 在路由器 DHCP 服务器里把首选 DNS 设成这台机器的局域网 IP"
-Write-Host "  2) 跑自检: cd `"$ScriptDir\clientcheck`"; go build -o clientcheck.exe .; .\clientcheck.exe <本机IP> <域名> <期望IP>"
+Write-Host "  2) 跑自检: cd `"$ScriptDir\clientcheck`"; go build -o clientcheck.exe .; .\clientcheck.exe <本机IP> <域名>"
+Write-Host "     期望 IP 不用给，它会从覆盖表 $configDir\lan-dns.hosts 里查"
 Write-Host "  3) 等真实设备查一次，日志里出现非本机来源的查询才算成"

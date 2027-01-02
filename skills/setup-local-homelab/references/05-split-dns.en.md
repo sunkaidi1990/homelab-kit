@@ -142,10 +142,16 @@ field.
 
 ```bash
 cd templates/lan-dns/clientcheck
-go build -o clientcheck . && ./clientcheck <DNS_IP> <DOMAIN> <EXPECTED_IP>
+go build -o clientcheck . && ./clientcheck <DNS_IP> <DOMAIN>
 ```
 
-It checks four things:
+No expected IP is needed: the tool looks it up in the override table (point it at a table with
+`-hosts <file>` or the `LAN_DNS_HOSTS` environment variable; by default it looks at the installed
+`lan-dns.hosts` and at `lan-dns.hosts.template` in the repository).
+If the domain is not in that table, the override checks are skipped and only the passthrough and
+NXDOMAIN checks run.
+
+It checks five things:
 1. The overridden domain resolves
 2. The subdomain resolves as well
 3. Querying A + AAAA together reports no error

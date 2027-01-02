@@ -82,7 +82,8 @@ grep 'from <LAN_SUBNET>' <DNS_LOG> | grep -v "from <HOST_IP>:"
 
 **Verify with a real resolver, not only with `dig`**: `dig` is forgiving, while the browser's
 stub resolver and Go's resolver are not. The Go self-check tool in
-`templates/lan-dns/clientcheck/` exists exactly for this.
+`templates/lan-dns/clientcheck/` exists exactly for this
+(no expected IP is needed — it looks it up in the override table).
 
 ### L4 LAN Client
 

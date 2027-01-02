@@ -133,10 +133,14 @@ GOOS=darwin  GOARCH=arm64 go build -o lan-dns .
 
 ```bash
 cd templates/lan-dns/clientcheck
-go build -o clientcheck . && ./clientcheck <DNS_IP> <DOMAIN> <期望IP>
+go build -o clientcheck . && ./clientcheck <DNS_IP> <DOMAIN>
 ```
 
-它验四件事：
+期望 IP 不用给：工具会从覆盖表里查（`-hosts <覆盖表>` 或环境变量 `LAN_DNS_HOSTS`
+指定路径，默认找安装目录里的 `lan-dns.hosts` 和仓库里的 `lan-dns.hosts.template`）。
+覆盖表里查不到这个域名就跳过覆盖检查，只跑透传与 NXDOMAIN 检查。
+
+它验五件事：
 1. 覆盖域名能解析
 2. 子域名也能解析
 3. A+AAAA 双查不报错

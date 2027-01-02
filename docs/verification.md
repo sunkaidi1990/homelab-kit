@@ -80,7 +80,8 @@ grep 'from <LAN网段>' <DNS_LOG> | grep -v "from <本机IP>:"
 
 **用真实解析器验收，不要只用 `dig`**：`dig` 很宽容，
 浏览器的 stub resolver 和 Go 的解析器不宽容。
-`templates/lan-dns/clientcheck/` 里的 Go 自检工具就是干这个的。
+`templates/lan-dns/clientcheck/` 里的 Go 自检工具就是干这个的
+（期望 IP 不用给，它会从覆盖表里查）。
 
 ### L4 局域网客户端
 

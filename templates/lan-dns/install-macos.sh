@@ -123,5 +123,6 @@ fi
 echo
 echo "下一步："
 echo "  1) 在路由器 DHCP 服务器里把首选 DNS 设成这台机器的局域网 IP"
-echo "  2) 跑自检：cd $SCRIPT_DIR/clientcheck && go build -o clientcheck . && ./clientcheck <本机IP> <域名> <期望IP>"
+echo "  2) 跑自检：cd $SCRIPT_DIR/clientcheck && go build -o clientcheck . && ./clientcheck <本机IP> <域名>"
+echo "     期望 IP 不用给，它会从覆盖表 $CONFIG_DIR/lan-dns.hosts 里查"
 echo "  3) 等真实设备查一次，日志 $LOG_DIR/homelab-lan-dns.log 里出现非本机来源的查询才算成"

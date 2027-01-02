@@ -51,7 +51,7 @@ ports:
 ```bash
 # macOS：从局域网只允许网关所在网段访问该端口
 # Windows：
-New-NetFirewallRule -DisplayName "homelab app" -Direction Inbound -Protocol TCP -LocalPort 3003 -RemoteAddress 192.168.1.0/24 -Action Allow
+New-NetFirewallRule -DisplayName "homelab app" -Direction Inbound -Protocol TCP -LocalPort 3003 -RemoteAddress 192.0.2.0/24 -Action Allow
 ```
 
 ### 家里是一张扁平网络

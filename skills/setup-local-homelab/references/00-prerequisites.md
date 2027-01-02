@@ -8,7 +8,8 @@
 > 本页规定 Agent 遇到缺口时的动作：
 > **能自己弄的自己弄完；必须用户配合的，一次性说清「为什么 / 你做什么 / 怎么算好了」。**
 >
-> 这条流程的产出物是一份**前置条件清单**（`templates/prereq-checklist.template.md`），
+> 这条流程的产出物是一份**前置条件清单**（中文模板 `templates/prereq-checklist.template.md`，
+> 英文模板 `templates/prereq-checklist.template.en.md`；按用户语言选一份），
 > 阶段 0 结束时给用户看：哪些已经自动补齐，哪些还差他一步。
 
 先跑一遍盘点脚本拿判定结果，别靠猜：
@@ -127,7 +128,7 @@ bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
 ## 6. 盘点清单怎么用
 
 阶段 0 结束时，Agent 产出一份填好的清单（模板见
-`templates/prereq-checklist.template.md`），三段结构：
+`templates/prereq-checklist.template.md` / `.en.md`，按用户语言选一份），三段结构：
 
 ```
 一、Agent 已自动补齐      —— 每项带「怎么做的」和「判定结果」

@@ -169,7 +169,14 @@ $COMPOSE_CMD -f $HOMELAB_ROOT/gateway/docker-compose.yml up -d
 
 # 4) 验收（必须过）
 bash scripts/verify-home-path.sh               # Windows: powershell -File scripts\verify-home-path.ps1
+
+# 5) 以后改完代码发新版本：换产物 → 重建容器 → 探活 → 失败自动回滚
+bash scripts/deploy-app.sh <app> <新产物路径>   # Windows: powershell -File scripts\deploy-app.ps1 <app> <新产物路径>
 ```
+
+`deploy-app` 是发版脚本：先把旧产物备份，替换成新产物，重建该应用所在的容器，
+然后按 `routes.tsv` 里写的健康端点探活；探活不通过就把旧产物换回去再重建一次，
+不会留下一个起不来的版本。产物路径和健康端点写在 `routes.tsv` 的第 5、6 列。
 
 `prereq-check` 会把缺口分成三类：**自己能补的直接补**（Docker、数据库、目录、
 共享网络）、**必须用户配合的一次性列清**（域名、后台密码、API Token）、
@@ -315,7 +322,7 @@ homelab-kit/
 ├── templates/
 │   ├── homelab.env.example    唯一配置源
 │   ├── routes.tsv.example     路径前缀路由表
-│   ├── prereq-checklist.template.md  前置条件清单（Agent 填给用户）
+│   ├── prereq-checklist.template.md / .en.md  前置条件清单（Agent 填给用户，按用户语言选一份）
 │   ├── gateway/               nginx 网关模板
 │   ├── app/                   compose / env 模板
 │   ├── lan-dns/               分流 DNS 源码 + 双平台安装脚本
@@ -324,6 +331,7 @@ homelab-kit/
 │   ├── probe-env.*            环境探测
 │   ├── prereq-check.*         前置条件盘点（哪些自己能补、哪些要用户配合）
 │   ├── render-templates.*     模板渲染
+│   ├── deploy-app.*           发版：换产物 → 重建容器 → 探活 → 失败自动回滚
 │   ├── verify-home-path.*     逐级验收
 │   ├── verify-ps-syntax.*     PowerShell 脚本语法解析检查（不需要装 PowerShell）
 │   ├── verify-ps-parity.*     bash 版与 PowerShell 版渲染器逐字节对拍
@@ -331,7 +339,7 @@ homelab-kit/
 │   ├── select-ports.*         端口选择
 │   ├── issue-cert.sh          证书签发（acme.sh）
 │   └── ddns-update.py         Cloudflare DDNS 更新
-└── examples/demo-app/         最小可跑示例（一条命令验证全链路）
+└── examples/demo-app/         最小可跑示例（一条命令验证全链路，README 中英双份）
 ```
 
 ---

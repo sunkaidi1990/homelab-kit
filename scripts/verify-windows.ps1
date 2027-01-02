@@ -326,7 +326,7 @@ if (-not (Test-Path -LiteralPath $renderPath)) {
         "HOMELAB_ROOT=$TempRootFwd",
         "OS=windows",
         "LAN_IFACE=Ethernet",
-        "LAN_IP=192.168.1.12",
+        "LAN_IP=192.0.2.12",
         "PUBLIC_IP=203.0.113.10",
         "DOMAIN=$VerifyDomain",
         "TLS_MODE=letsencrypt-dns01",

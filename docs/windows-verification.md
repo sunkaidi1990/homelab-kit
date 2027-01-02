@@ -46,14 +46,15 @@ bash scripts/verify-ps-syntax.sh
 它在官方 PowerShell 容器里跑解析器，输出类似：
 
 ```
-OK    prereq-check.ps1           BOM  token 1767
-OK    probe-env.ps1              BOM  token 2121
-OK    render-templates.ps1       BOM  token 2107
+OK    deploy-app.ps1             BOM  token 2695
+OK    prereq-check.ps1           BOM  token 2128
+OK    probe-env.ps1              BOM  token 2252
+OK    render-templates.ps1       BOM  token 2316
 OK    verify-home-path.ps1       BOM  token 2156
-OK    verify-windows.ps1         BOM  token 3228
-OK    install-windows.ps1        BOM  token 505
+OK    verify-windows.ps1         BOM  token 3685
+OK    install-windows.ps1        BOM  token 508
 
-结果: 6 个文件, 失败 0
+结果: 7 个文件, 失败 0
 ```
 
 **BOM 那一列必须全是 `BOM`**。PowerShell 5.1 读无 BOM 的中文文件会按 ANSI 解码，
@@ -82,11 +83,15 @@ bash scripts/verify-ps-parity.sh
 ```
 
 在同一份 `homelab.env` + `routes.tsv` 上分别跑 bash 版和 PowerShell 版渲染器，
-比对三个产物（`nginx-gateway.conf` / `nginx-gateway-locations.conf` / `docker-compose.yml`）：
+比对三个产物（`nginx-gateway.conf` / `nginx-gateway-locations.conf` / `docker-compose.yml`）；
+再拿同一个应用分别跑两版发版脚本的 `--dry-run`，比对发版计划：
 
 ```
 逐字节对拍：
   两份产物完全一致
+
+部署计划对拍：
+  两份部署计划完全一致
 ```
 
 **这一层过了，说明「Windows 版不是另写一套逻辑」，只是换了个语法。**
@@ -143,7 +148,7 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
 **结果怎么读**：
 
 ```
-  OK    全部 .ps1 可解析且带 BOM —— 6 个文件
+  OK    全部 .ps1 可解析且带 BOM —— 7 个文件
   FAIL  触发器是「计算机启动时」—— 实际是 MSFT_TaskLogonTrigger —— 重启后没人登录就不会起
   SKIP  计划任务 Homelab LanDns —— 还没注册（跑 install-windows.ps1）
 
@@ -262,8 +267,8 @@ powershell -ExecutionPolicy Bypass -File templates\lan-dns\install-windows.ps1 `
 **功能验证**（在**另一台**局域网设备上做，不要在本机）：
 
 ```powershell
-nslookup home.example.com 192.168.1.12     # 应返回你的内网 IP
-nslookup zzz-nonexistent-homelab-test.invalid 192.168.1.12   # 应 NXDOMAIN
+nslookup home.example.com 192.0.2.12     # 应返回你的内网 IP
+nslookup zzz-nonexistent-homelab-test.invalid 192.0.2.12   # 应 NXDOMAIN
 ```
 
 ---
@@ -298,13 +303,13 @@ nslookup zzz-nonexistent-homelab-test.invalid 192.168.1.12   # 应 NXDOMAIN
 
 ```
 $ bash scripts/verify-ps-syntax.sh
-结果: 6 个文件, 失败 0
+结果: 7 个文件, 失败 0
 
 $ bash scripts/verify-ps-parity.sh
 两份产物完全一致
 
 $ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
-  OK    全部 .ps1 可解析且带 BOM —— 6 个文件
+  OK    全部 .ps1 可解析且带 BOM —— 7 个文件
   ...
   FAIL  ...
   SKIP  ...
@@ -330,9 +335,12 @@ Windows 版本号（`$PSVersionTable.PSVersion`）和系统版本也一并贴上
 | 项 | 结果 |
 |---|---|
 | 平台 | Windows 10 22H2（build 22621）/ Windows PowerShell 5.1 / 非管理员 |
-| L1 语法解析 + BOM | 6 个文件，全部可解析、全部带 BOM |
-| L2 与 bash 版对拍 | 两份产物逐字节一致 |
+| L1 语法解析 + BOM | 6 个文件，全部可解析、全部带 BOM（当时仓库里只有 6 个 `.ps1`） |
+| L2 与 bash 版对拍 | 两份产物逐字节一致（当时还没有发版计划对拍） |
 | L3 真机验收 | 通过 14 项，失败 0 项，跳过 7 项 |
+
+后来新增的 `deploy-app.ps1` 只在容器里过了 L1/L2，**没上过 Windows 真机**——
+第一次在 Windows 上用它之前，先自己跑一遍 `verify-windows.ps1`。
 
 跳过的那 7 项是「这台机器上还没装」造成的：lan-dns 没装（计划任务、进程、UDP 53、
 防火墙 4 项），Docker 没装（CLI 1 项），网关没跑（端口 2 项）。

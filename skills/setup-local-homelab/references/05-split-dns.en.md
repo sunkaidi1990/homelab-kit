@@ -60,7 +60,7 @@ This is the easiest pitfall to fall into in this whole project (pitfall 1).
 
 ```
 # one domain=IPv4 per line, lines starting with # are comments
-home.example.com=192.168.1.12
+home.example.com=192.0.2.12
 ```
 
 ### Two Byte Traps in a Hand-built Answer

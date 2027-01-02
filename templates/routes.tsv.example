@@ -1,18 +1,25 @@
 # 路径前缀路由表
 # ------------------------------------------------------------------------------
 # 复制成 <kit>/routes.tsv 后按自己的应用改。
-# 每行四个字段，制表符或多个空格分隔：
 #
-#   前缀        upstream 名     目标                        模式
+# 每行六个字段，制表符或多个空格分隔。前四个必填，后两个只有要自动部署的应用才填。
 #
-# 前缀   对外暴露的路径，必须以 / 开头、以 / 结尾，例如 /api/
-#         路径前缀一旦定下来就别改：客户端的 base URL 是编译进安装包的，
-#         改前缀 = 所有用户都得升级，而旧版本会静默指向错误路径。
+#   前缀     upstream 名   目标                模式   产物路径   健康端点
+#
+# 前缀     对外暴露的路径，必须以 / 开头，例如 /api/
+#          路径前缀一旦定下来就别改：客户端的 base URL 是编译进安装包的，
+#          改前缀 = 所有用户都得升级，而旧版本会静默指向错误路径。
 # upstream nginx 里的 upstream 块名，网关配置里自动生成。
-#         同一个名字可以给多行路由共用（只声明一次）。
-# 目标   后端地址。容器内的服务写容器名:端口，跑在宿主机上的写 host.docker.internal:端口
-# 模式   prefix —— 后端自带 context-path，proxy_pass 不带尾斜杠，前缀原样透传
-#         strip —— 后端没有 context-path，proxy_pass 带尾斜杠，前缀被剥掉
+#          同一个名字可以给多行路由共用（只声明一次）。
+# 目标     后端地址。容器内的服务写 容器名:端口，跑在宿主机上的写 host.docker.internal:端口。
+#          写 local 是网关自带的地址（健康检查），写 / 开头的路径是静态文件目录。
+# 模式     prefix —— 后端自带 context-path，前缀原样透传
+#          strip —— 后端没有 context-path，前缀被剥掉
+# 产物路径 这个应用的可执行文件放在宿主机的哪个位置。相对 $HOMELAB_ROOT 写，
+#          也可以写绝对路径。scripts/deploy-app.sh 靠它知道新产物往哪儿放。
+#          路径里不能有空格（表格按空格分列）。
+# 健康端点 从网关访问这个应用的检查地址，写**经过网关的完整路径**，例如 /api/healthz。
+#          健康检查不通过时 deploy-app 会自动退回上一版产物。
 #
 # 尾斜杠要成对出现：strip 模式下 location 和 proxy_pass 都带尾斜杠，
 # prefix 模式下两个都不带。只给 proxy_pass 加尾斜杠会让后端收到 //api/hello。
@@ -24,6 +31,14 @@
 # /ai-api/     ai_backend       host.docker.internal:3000    prefix
 # /sa-api/     sa_backend       host.docker.internal:4000    strip
 # /downloads/  static_files     host.docker.internal:9000    strip
+#
+# 要自动部署的应用长这样，只有它需要后两列：
+# /demo-api/   demo_backend     demo-backend:8080            prefix   apps/demo/demo.jar   /demo-api/healthz
+#
+# 目标写容器名还是 host.docker.internal：
+# 后端容器接在同一张 homelab-net 上就写容器名，服务跑在宿主机上就写 host.docker.internal。
+# 自动部署只支持前一种（容器名开头的）。
 # ------------------------------------------------------------------------------
 
+# 网关自己的健康检查，后两列不用填
 /healthz       healthz          local                        strip

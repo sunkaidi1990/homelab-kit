@@ -87,8 +87,10 @@ The detailed steps for each phase are in the corresponding file under `reference
    cp templates/routes.tsv.example routes.tsv
    ```
    **Every TODO must be cleared.** See `references/02-config.en.md`.
-5. Fill in a **prerequisites checklist** (`templates/prereq-checklist.template.md`) for the user:
+5. Fill in a **prerequisites checklist** for the user:
    what was filled in automatically, what still needs one step from them, and what the alternative is if they don't do it.
+   Pick the template in the user's language: `templates/prereq-checklist.template.en.md`
+   for English, `templates/prereq-checklist.template.md` for Chinese.
 
 **Pass condition**: every Class A item in the checklist has passed its self-check; every Class B item is either obtained, or the user has explicitly declined it and the fallback plan is recorded;
 `homelab.env` has no TODO, and `DOMAIN`, `LAN_IP`, `PUBLIC_IP`,
@@ -158,11 +160,18 @@ Then **really reboot once** to verify, and 10 minutes later hit the public ingre
 
 ### Phase 6: Onboarding an Application
 
-For each application: add one line to `routes.tsv` → put the compose file and `.env` in place → re-render →
+For each application: add one line to `routes.tsv` (prefix, upstream name, target, mode;
+add the artifact path and health endpoint too if it should be deployable automatically) →
+put the compose file and `.env` in place → re-render →
 **recreate the gateway container** → client base URL = `https://<DOMAIN>:<HTTPS_PORT><prefix>`.
 
 **Do not mix up the modes**: the backend ships its own context-path → `prefix` (`proxy_pass` without a trailing slash);
 the backend has none → `strip` (`proxy_pass` with a trailing slash). Mixing them causes 404s or duplicated paths.
+
+When the application is **already running** and you only changed the code, do not
+redo this phase: run `scripts/deploy-app.sh <app> <new-artifact-path>` (the agent
+invokes it). It swaps the artifact, recreates the container, probes the health
+endpoint, and rolls back automatically on failure. See `references/09-redeploy.md`.
 
 ### Phase 7: Acceptance
 
@@ -202,6 +211,9 @@ Monitoring must be **probed from the outside**; local monitoring can only prove 
 | The gateway reports duplicate upstream and will not start | 47 (declare an upstream of the same name only once) |
 | Accepted right after startup and got "no response" | 48 (wait until nginx is really listening before validating) |
 | Container name Conflict | 49 (container names and ports must be staggered) |
+| The deploy script reports 404 and rolls back every time | 52 (the health endpoint must be the full path through the gateway) |
+| The container was recreated but the app still runs the old version | 53 (the compose service name must match the container name) |
+| The rollback landed on a different version | 54 (rollback semantics when building in place) |
 
 ## Reference Files
 
@@ -216,3 +228,4 @@ Monitoring must be **probed from the outside**; local monitoring can only prove 
 | `references/06-autostart.en.md` | The four autostart layers, the power policy, the limits of full-disk encryption |
 | `references/07-verify.en.md` | Layered acceptance checklist and evidence requirements |
 | `references/08-app.en.md` | The complete steps for onboarding one application |
+| `references/09-redeploy.en.md` | Releasing a new version after a code change: swap the artifact, probe, roll back on failure |

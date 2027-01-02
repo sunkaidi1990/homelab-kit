@@ -8,7 +8,9 @@
 > This page defines what the Agent does when it hits a gap:
 > **Finish everything you can do yourself; for everything that needs the user, say it all at once — "why / what you do / how we know it is done".**
 >
-> The deliverable of this procedure is a **prerequisites checklist** (`templates/prereq-checklist.template.md`),
+> The deliverable of this procedure is a **prerequisites checklist** (English template
+> `templates/prereq-checklist.template.en.md`, Chinese template
+> `templates/prereq-checklist.template.md`; pick the one matching the user's language),
 > shown to the user at the end of Phase 0: what has already been filled in automatically, and what still needs one step from them.
 
 Run the inventory script once to get the pass/fail results, don't guess:
@@ -126,8 +128,9 @@ A fallback plan must **state its cost clearly** and let the user choose; you can
 
 ## 6. How to Use the Inventory Checklist
 
-At the end of Phase 0, the Agent produces a filled-in checklist (template:
-`templates/prereq-checklist.template.md`), with three sections:
+At the end of Phase 0, the Agent produces a filled-in checklist (templates:
+`templates/prereq-checklist.template.en.md` / `.md` — pick the one matching the user's
+language), with three sections:
 
 ```
 1. Filled in automatically by the Agent  —— each item with "how it was done" and "pass result"

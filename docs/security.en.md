@@ -58,7 +58,7 @@ and bypass every rule on the gateway.
 ```bash
 # macOS: from the LAN, only allow the subnet the gateway is on to access this port
 # Windows:
-New-NetFirewallRule -DisplayName "homelab app" -Direction Inbound -Protocol TCP -LocalPort 3003 -RemoteAddress 192.168.1.0/24 -Action Allow
+New-NetFirewallRule -DisplayName "homelab app" -Direction Inbound -Protocol TCP -LocalPort 3003 -RemoteAddress 192.0.2.0/24 -Action Allow
 ```
 
 ### The home is one flat network

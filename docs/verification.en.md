@@ -133,7 +133,7 @@ evidence is insufficient and a human has to fill it in.
 
 > On Windows you are verifying something else: whether the PowerShell scripts themselves
 > are correct and runnable. Three layers (parse / parity with the bash version / on the
-> real machine) — see [Verifying on Windows](windows-verification.md).
+> real machine) — see [Verifying on Windows](windows-verification.en.md).
 
 ---
 
@@ -147,6 +147,7 @@ evidence is insufficient and a human has to fill it in.
 | Change the DNS record | L3 + L5 (**and confirm the handling plan for old clients**) |
 | Replace the certificate | L5 |
 | Change the backend | L2 + L4 |
+| Release a new version (swap the artifact) | the probe the release script does by itself + L4 (**no client rebuild needed if the prefix did not change**) |
 | Change autostart / power settings | **do one real reboot**, then run L5 from outside the home 10 minutes later |
 
 **After any network/ingress change, always run the verification script**,

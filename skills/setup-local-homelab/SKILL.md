@@ -87,8 +87,10 @@ $HOME/homelab/          # 运行目录
    cp templates/routes.tsv.example routes.tsv
    ```
    **所有 TODO 必须清空**。详见 `references/02-config.md`。
-5. 填一份**前置条件清单**（`templates/prereq-checklist.template.md`）给用户：
+5. 填一份**前置条件清单**给用户：
    哪些已自动补齐、哪些还差他一步、他不做的话有什么替代。
+   模板按用户语言选一份：中文用 `templates/prereq-checklist.template.md`，
+   英文用 `templates/prereq-checklist.template.en.md`。
 
 **判定**：清单里 A 类全部自检通过；B 类每条要么已拿到、要么用户明确不做并已记录降级方案；
 `homelab.env` 里没有 TODO，`DOMAIN`、`LAN_IP`、`PUBLIC_IP`、
@@ -158,11 +160,16 @@ Docker 运行时、MySQL、电源与睡眠设置。
 
 ### 阶段 6：接入应用
 
-每个应用：`routes.tsv` 加一行 → 放 compose 和 `.env` → 重新渲染 →
+每个应用：`routes.tsv` 加一行（前缀、upstream 名、目标、模式；
+要自动部署就再填产物路径和健康端点）→ 放 compose 和 `.env` → 重新渲染 →
 **重建网关容器** → 客户端 base URL = `https://<DOMAIN>:<HTTPS_PORT><前缀>`。
 
 **模式别搞混**：后端自带 context-path → `prefix`（`proxy_pass` 无尾斜杠）；
 后端没有 → `strip`（`proxy_pass` 有尾斜杠）。混用会 404 或路径重复。
+
+应用**已经在跑**、只是改完代码要发新版本时，别重走这个阶段：
+跑 `scripts/deploy-app.sh <app> <新产物路径>`（Agent 手动触发），
+它会换产物、重建容器、探活、失败自动回滚。详见 `references/09-redeploy.md`。
 
 ### 阶段 7：验收
 
@@ -202,6 +209,9 @@ Docker 运行时、MySQL、电源与睡眠设置。
 | 网关报 duplicate upstream 起不来 | 47（同名 upstream 只声明一次） |
 | 刚启动就验收，拿到「无应答」 | 48（等 nginx 真正 listening 再验） |
 | 容器名 Conflict | 49（容器名/端口要错开） |
+| 发版脚本报 404，每次都误回滚 | 52（健康端点要写经过网关的完整路径） |
+| 容器重建了但应用还是老版本 | 53（compose 服务名要和容器名一致） |
+| 回滚退的不是刚才那一版 | 54（就地构建时的回滚语义） |
 
 ## 参考文件
 
@@ -216,3 +226,4 @@ Docker 运行时、MySQL、电源与睡眠设置。
 | `references/06-autostart.md` | 四层自启、电源策略、全盘加密的边界 |
 | `references/07-verify.md` | 分层验收清单与证据要求 |
 | `references/08-app.md` | 接入一个应用的完整步骤 |
+| `references/09-redeploy.md` | 应用改完代码后发新版本：换产物、探活、失败自动回滚 |

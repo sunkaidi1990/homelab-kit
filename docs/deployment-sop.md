@@ -76,7 +76,8 @@ $EDITOR homelab.env routes.tsv
 
 ### 0.5 交一份前置条件清单
 
-复制 `templates/prereq-checklist.template.md` 填好，交给用户：
+复制 `templates/prereq-checklist.template.md`（英文用户用
+`templates/prereq-checklist.template.en.md`）填好，交给用户：
 哪些已自动补齐（带判定结果）、哪些还差他一步（带步骤和验收）、
 他不做的话有什么替代（带代价）。
 
@@ -279,7 +280,8 @@ powershell -ExecutionPolicy Bypass -File templates\lan-dns\install-windows.ps1
 
 每个应用：
 
-1. 在 `routes.tsv` 加一行（前缀、upstream 名、目标、模式）
+1. 在 `routes.tsv` 加一行（前缀、upstream 名、目标、模式；
+   要自动发版就再填产物路径和健康端点）
 2. 在 `$HOMELAB_ROOT/apps/<app>/` 放 compose 和 `.env`
 3. 重新渲染模板并**重建网关容器**
    （单文件 bind mount 改内容可能不生效，见坑 11）
@@ -287,6 +289,30 @@ powershell -ExecutionPolicy Bypass -File templates\lan-dns\install-windows.ps1
 
 **模式别搞混**（坑 12）：后端自带 context-path → `prefix`；
 后端没有 → `strip`。
+
+### 6.1 改完代码后发新版本
+
+应用已经在跑、只是换了代码时，**不用重走阶段 6**。
+给 `routes.tsv` 里这个 app 补上后两列（产物路径、健康端点），以后一条命令发版：
+
+```bash
+bash scripts/deploy-app.sh <app> <新产物路径> --dry-run   # 先看计划，不动任何东西
+bash scripts/deploy-app.sh <app> <新产物路径>              # 真部署
+```
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File scripts\deploy-app.ps1 <app> <新产物路径> -DryRun
+powershell -ExecutionPolicy Bypass -File scripts\deploy-app.ps1 <app> <新产物路径>
+```
+
+脚本会备份旧产物、换产物、重建容器、探活，**不通过就自动退回上一版**。
+
+两个容易踩的点：
+- 健康端点要写**经过网关的完整路径**（坑 52），不是后端自己的路径
+- 对外前缀没变就不用重新出客户端包
+
+细节见 `skills/setup-local-homelab/references/09-redeploy.md`。
 
 ---
 

@@ -4,9 +4,9 @@
 // 这里的 net.Resolver 才是验收该用的标准。
 //
 // 用法：clientcheck <dns-server> <domain> [expected-ip] [-hosts <覆盖表>]
-//   例：clientcheck 192.168.1.12 home.example.com
-//   例：clientcheck 192.168.1.12 home.example.com 192.168.1.12
-//   例：clientcheck 192.168.1.12 home.example.com -hosts ./lan-dns.hosts
+//   例：clientcheck 192.0.2.12 home.example.com
+//   例：clientcheck 192.0.2.12 home.example.com 192.0.2.12
+//   例：clientcheck 192.0.2.12 home.example.com -hosts ./lan-dns.hosts
 //
 // 不给期望 IP 时，从覆盖表里查期望值（覆盖表路径依次是：-hosts 参数 >
 // 环境变量 LAN_DNS_HOSTS > 安装目录里的默认位置 > 仓库里的模板文件）。
@@ -180,7 +180,7 @@ func parseArgs(argv []string) (server, domain, want, hosts string, err error) {
 }
 
 // serverAddr 补上端口：用户一般只写 IP，而 net.Dial 需要 host:port。
-// 写成 192.168.1.12 不带端口的话，Go 会报 "missing port in address"。
+// 写成 192.0.2.12 不带端口的话，Go 会报 "missing port in address"。
 func serverAddr(s string) string {
 	if _, _, err := net.SplitHostPort(s); err == nil {
 		return s

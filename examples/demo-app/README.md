@@ -1,6 +1,6 @@
 # demo：一条命令验证全链路
 
-> English summary below.
+> 中文 · [English](README.en.md)
 
 这个 demo 用一个 nginx 冒充业务后端，把整条链路真跑一遍：
 
@@ -86,32 +86,3 @@ bash examples/demo-app/run.sh down
 单文件 bind mount 在宿主侧原地改写后，容器里可能仍是半截旧副本——
 **重建容器**（`docker compose up -d --force-recreate`），只 `reload` 会应用旧的坏副本。
 这是 `docs/pitfalls.md` 里的一条，不是 demo 特有的问题。
-
----
-
-## English summary
-
-This demo runs the whole chain for real, using nginx as a stand-in application backend:
-
-- `scripts/render-templates.sh` turns a demo `homelab.env` + `routes.tsv` into the real gateway config
-- the backend joins the shared `homelab-net` network and **publishes no ports**
-- the gateway terminates both a plaintext port (18082) and TLS (19443, self-signed cert)
-- the backend echoes back the `$request_uri` it actually received, so the evidence for
-  "was the prefix stripped?" comes from the far end of the chain
-
-| Check | Proves |
-|---|---|
-| `/health -> ok` | the gateway is up |
-| strip mode returns `"path":"/api/hello"` | prefix stripped |
-| prefix mode returns `"path":"/demo-prefix/api/hello"` | prefix passed through |
-| TLS port answers | certificates and mounts are right |
-| backend port unreachable from the host | the backend is not directly exposed |
-
-```bash
-bash examples/demo-app/run.sh up    # start + verify
-bash examples/demo-app/run.sh down  # clean up
-```
-
-Ports (18082 / 19443) and the container name are deliberately different from a real
-deployment, so a running homelab gateway is never touched.
-Everything happens in a temp directory; no repository file and no real configuration is touched.

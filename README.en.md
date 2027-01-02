@@ -178,7 +178,16 @@ $COMPOSE_CMD -f $HOMELAB_ROOT/gateway/docker-compose.yml up -d
 
 # 4) Verify (must pass)
 bash scripts/verify-home-path.sh               # Windows: powershell -File scripts\verify-home-path.ps1
+
+# 5) Later, when you change the code: swap the artifact, recreate, probe, roll back on failure
+bash scripts/deploy-app.sh <app> <new-artifact> # Windows: powershell -File scripts\deploy-app.ps1 <app> <new-artifact>
 ```
+
+`deploy-app` is the release script: it backs up the old artifact, swaps in the new one,
+recreates the container the app runs in, then probes the health endpoint declared in
+`routes.tsv`. If the probe does not pass, it puts the old artifact back, recreates again,
+and exits non-zero — you never end up with a half-deployed version. The artifact path and
+the health endpoint live in columns 5 and 6 of `routes.tsv`.
 
 `prereq-check` sorts the gaps into three buckets: **what it can fix itself gets fixed**
 (Docker, the database, directories, the shared network), **what only the user can supply
@@ -186,7 +195,7 @@ gets listed once** (domain, router password, API token), and **what has a substi
 a cost explained so the user can choose** (CGNAT, no domain).
 After handing over the checklist, keep going on the parts that do not wait for a reply.
 
-The full staged procedure is in [docs/deployment-sop.md](docs/deployment-sop.md).
+The full staged procedure is in [docs/deployment-sop.en.md](docs/deployment-sop.en.md).
 
 ---
 
@@ -237,7 +246,7 @@ offsite NAS, a phone on mobile data) open
 The home network cannot test the public path — the ONT has no NAT loopback.
 
 The per-layer checklists, the commands and "which layers to re-run after which change"
-are in [docs/verification.md](docs/verification.md).
+are in [docs/verification.en.md](docs/verification.en.md).
 
 ---
 
@@ -268,7 +277,7 @@ Install them and run it again, and those checks become mandatory.
 
 A real-machine run (Windows 10 22H2 / PowerShell 5.1 / not elevated):
 **14 passed, 0 failed, 7 skipped** — the skips were everything not installed there.
-Step-by-step commands in [docs/windows-verification.md](docs/windows-verification.md).
+Step-by-step commands in [docs/windows-verification.en.md](docs/windows-verification.en.md).
 
 ---
 
@@ -334,7 +343,7 @@ homelab-kit/
 ├── templates/
 │   ├── homelab.env.example    the single source of configuration
 │   ├── routes.tsv.example     path-prefix routing table
-│   ├── prereq-checklist.template.md  prerequisites checklist (filled in by the agent)
+│   ├── prereq-checklist.template.md / .en.md  prerequisites checklist (filled in by the agent; pick the user's language)
 │   ├── gateway/               nginx gateway templates
 │   ├── app/                   compose / env templates
 │   ├── lan-dns/               split-horizon DNS source + installers for both platforms
@@ -343,6 +352,7 @@ homelab-kit/
 │   ├── probe-env.*            environment probe
 │   ├── prereq-check.*         prerequisites inventory (what you can fix, what needs the user)
 │   ├── render-templates.*     template rendering
+│   ├── deploy-app.*           release: swap artifact → recreate → probe → roll back on failure
 │   ├── verify-home-path.*     staged acceptance
 │   ├── verify-ps-syntax.*     parse-check the PowerShell scripts (no PowerShell needed)
 │   ├── verify-ps-parity.*     diff the bash and PowerShell renderers byte-for-byte
@@ -350,7 +360,7 @@ homelab-kit/
 │   ├── select-ports.*         port selection
 │   ├── issue-cert.sh          certificate issuance (acme.sh)
 │   └── ddns-update.py         Cloudflare DDNS updater
-└── examples/demo-app/         minimal runnable example (one command to prove the chain)
+└── examples/demo-app/         minimal runnable example (one command to prove the chain; bilingual README)
 ```
 
 ---
@@ -381,7 +391,7 @@ homelab-kit/
 ```
 
 One domain, many applications, distinguished by **path prefix** — no need to request a
-subdomain per app. See [docs/architecture.md](docs/architecture.md).
+subdomain per app. See [docs/architecture.en.md](docs/architecture.en.md).
 
 ---
 
@@ -393,7 +403,7 @@ subdomain per app. See [docs/architecture.md](docs/architecture.md).
 | Split-horizon DNS (Go source) | cross-compiles (mac / windows / linux) |
 | Acceptance methodology and pitfall library | fully portable |
 | Docker Compose structure | fully portable |
-| Autostart, power management, certificate issuance | need the per-OS implementation in [docs/os-setup.md](docs/os-setup.md) |
+| Autostart, power management, certificate issuance | need the per-OS implementation in [docs/os-setup.en.md](docs/os-setup.en.md) |
 | Registering the split-DNS server as a system service | needs launchd (mac) / Task Scheduler (win) |
 
 ---
@@ -403,13 +413,13 @@ subdomain per app. See [docs/architecture.md](docs/architecture.md).
 Pitfalls you hit are the most valuable contribution here.
 Before submitting, run `scripts/verify-home-path.sh` and make sure **your domain, IPs,
 passwords, Wi-Fi SSID and key paths are not in any file** — see the scrub list in
-[docs/security.md](docs/security.md).
+[docs/security.en.md](docs/security.en.md).
 
 ## Disclaimer
 
 This project ships methods and scripts; it makes no decisions for you.
 Exposing a service publicly moves the attack surface into your home network.
-Work through every item in [docs/security.md](docs/security.md) yourself.
+Work through every item in [docs/security.en.md](docs/security.en.md) yourself.
 
 ## License
 

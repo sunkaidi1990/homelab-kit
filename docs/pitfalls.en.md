@@ -128,9 +128,9 @@ inbound port on the ONT to the router, and let the router map it to the machine 
 **Symptom**: after a power cut and reboot, both the public ingress and the LAN ingress are dead,
 while the service itself is perfectly fine.
 
-**Root cause**: the router's port forwarding rule hard-codes the LAN IP (e.g. `192.168.1.11`),
+**Root cause**: the router's port forwarding rule hard-codes the LAN IP (e.g. `192.0.2.11`),
 but after the power-cut reboot DHCP handed this machine a different address (e.g.
-`192.168.1.12`). The rule is still there, but it no longer points at this machine.
+`192.0.2.12`). The rule is still there, but it no longer points at this machine.
 
 **How to confirm**:
 ```bash
@@ -677,7 +677,7 @@ and the ONT has no NAT loopback.
 **Fix**: a test from the host must pin the LAN IP:
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' \
-  --resolve home.example.com:9443:192.168.1.12 \
+  --resolve home.example.com:9443:192.0.2.12 \
   https://home.example.com:9443/healthz
 ```
 **A real public end-to-end test must be run from a machine outside the home** (another cloud host,
@@ -853,4 +853,68 @@ $text = [System.IO.File]::ReadAllText($EnvFile, (New-Object System.Text.UTF8Enco
 
 The `.ps1` files themselves must carry a UTF-8 BOM — without one, 5.1 parses them as ANSI,
 which corrupts the Chinese comments and can even fail to parse.
+
+---
+
+## 8. Releasing and Rolling Back
+
+### 52. The Health Endpoint Was Written as the Backend's Own Path, So Every Release Is Judged a Failure
+
+**Symptom**: the deploy script always reports a failure, the artifact gets rolled back,
+and the log says "last HTTP 404". The application is clearly up — it opens fine in a browser.
+
+**Root cause**: column 6 of `routes.tsv` was filled with the backend's own path
+(like `/actuator/health`), but the health check goes **through the gateway**
+(`http://127.0.0.1:<GATEWAY_HTTP_PORT><column 6>`). The gateway has no such path → 404 →
+the script treats it as a failure → automatic rollback.
+
+**How to tell**:
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:<GATEWAY_HTTP_PORT><column 6>
+# 404 means the path is wrong
+```
+
+**Fix**: column 6 holds the **full path through the gateway**.
+The backend exposes `/actuator/health` and the public prefix is `/demo-api/` →
+write `/demo-api/actuator/health`. When unsure, use the address that actually
+opens in the browser.
+
+### 53. Several Services in compose, and the Service Name Does Not Match the Container Name
+
+**Symptom**: the deploy script reports "the compose service name does not match the
+container name", or the container was recreated but the application still runs the
+old version.
+
+**Root cause**: the script takes the container name from the target in column 3 of
+`routes.tsv` (`container-name:port`) and then looks for a compose service with that
+name. When compose calls the service `backend` but the container is `demo-backend`,
+there is no match. (When compose has a single service the script uses it
+automatically, so this only bites with several services.)
+
+**How to tell**:
+```bash
+cd <app-dir> && docker compose config --services   # service names
+docker ps --format '{{.Names}}'                      # container names
+```
+
+**Fix**: make the service name in compose match the container name.
+`templates/app/docker-compose.yml.template` already writes both as the same value —
+copy the template instead of writing your own.
+
+### 54. Building In Place Means the Rollback Lands on a Different Version Than Expected
+
+**Symptom**: after a rollback the version is wrong — it is not the version that was
+running a moment ago.
+
+**Root cause**: the new artifact and the deployment location are the same file
+(built in place: the jar is written straight into the deployment directory), so this
+run has no separate old version to back up. The rollback then uses the
+`.deploy/previous-*` left behind by the **previous** deployment.
+
+**How to tell**: look at the modification time of `.deploy/previous-<file-name>` —
+is it left over from an earlier deployment?
+
+**Fix**: build into a different directory and let the script copy the artifact in.
+Or accept the semantics: a rollback returns to "the last version that worked",
+not to "the version that was running a second ago".
 

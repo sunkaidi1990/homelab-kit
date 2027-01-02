@@ -3,6 +3,9 @@
 > English · [中文](08-app.md)
 
 > The complete steps that take an application from zero to being reachable from the public internet.
+>
+> **The application is already running and you only changed the code**: do not walk through
+> this page — read [09 · Redeploy](09-redeploy.en.md) instead.
 
 ---
 

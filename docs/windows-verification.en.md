@@ -48,14 +48,15 @@ bash scripts/verify-ps-syntax.sh
 It runs the parser inside the official PowerShell container and prints something like:
 
 ```
-OK    prereq-check.ps1           BOM  token 1767
-OK    probe-env.ps1              BOM  token 2121
-OK    render-templates.ps1       BOM  token 2107
+OK    deploy-app.ps1             BOM  token 2695
+OK    prereq-check.ps1           BOM  token 2128
+OK    probe-env.ps1              BOM  token 2252
+OK    render-templates.ps1       BOM  token 2316
 OK    verify-home-path.ps1       BOM  token 2156
-OK    verify-windows.ps1         BOM  token 3228
-OK    install-windows.ps1        BOM  token 505
+OK    verify-windows.ps1         BOM  token 3685
+OK    install-windows.ps1        BOM  token 508
 
-Result: 6 files, 0 failed
+Result: 7 files, 0 failed
 ```
 
 **Every BOM column must say `BOM`.** PowerShell 5.1 decodes a BOM-less file as ANSI,
@@ -85,11 +86,15 @@ bash scripts/verify-ps-parity.sh
 
 It runs the bash renderer and the PowerShell renderer on the same `homelab.env` +
 `routes.tsv`, then compares the three generated files (`nginx-gateway.conf`,
-`nginx-gateway-locations.conf`, `docker-compose.yml`):
+`nginx-gateway-locations.conf`, `docker-compose.yml`); it then runs the `--dry-run`
+of both release scripts against the same app and compares the release plans:
 
 ```
 Byte-for-byte diff:
   the two outputs are identical
+
+Release plan diff:
+  the two release plans are identical
 ```
 
 **Once this passes, the Windows version is not a second implementation — it is the same
@@ -153,7 +158,7 @@ right after "prereq-check exit code 1" are the actual cause.
 **How to read the result**:
 
 ```
-  OK    all .ps1 parse and carry a BOM — 6 files
+  OK    all .ps1 parse and carry a BOM — 7 files
   FAIL  trigger is "at startup" — got MSFT_TaskLogonTrigger — after a reboot nobody logs in, so it never starts
   SKIP  scheduled task Homelab LanDns — not registered yet (run install-windows.ps1)
 
@@ -285,8 +290,8 @@ Run `verify-windows.ps1` again afterwards — group 5 checks these four for you:
 **Functional check** (do this from **another** device on the LAN, not from the host):
 
 ```powershell
-nslookup home.example.com 192.168.1.12     # should return your LAN IP
-nslookup zzz-nonexistent-homelab-test.invalid 192.168.1.12   # should be NXDOMAIN
+nslookup home.example.com 192.0.2.12     # should return your LAN IP
+nslookup zzz-nonexistent-homelab-test.invalid 192.0.2.12   # should be NXDOMAIN
 ```
 
 ---
@@ -325,13 +330,13 @@ version, the Windows version and every check into `verify-windows.log`, so **pas
 
 ```
 $ bash scripts/verify-ps-syntax.sh
-Result: 6 files, 0 failed
+Result: 7 files, 0 failed
 
 $ bash scripts/verify-ps-parity.sh
 the two outputs are identical
 
 $ powershell -ExecutionPolicy Bypass -File scripts\verify-windows.ps1
-  OK    all .ps1 parse and carry a BOM — 6 files
+  OK    all .ps1 parse and carry a BOM — 7 files
   ...
   FAIL  ...
   SKIP  ...
@@ -357,9 +362,13 @@ These scripts have been run on a real Windows machine:
 | Item | Result |
 |---|---|
 | Platform | Windows 10 22H2 (build 22621) / Windows PowerShell 5.1 / not elevated |
-| L1 parse + BOM | 6 files, all parse, all carry a BOM |
-| L2 parity with the bash renderer | the two outputs are byte-for-byte identical |
+| L1 parse + BOM | 6 files, all parse, all carry a BOM (the repo only had 6 `.ps1` files back then) |
+| L2 parity with the bash renderer | the two outputs are byte-for-byte identical (the release-plan parity did not exist yet) |
 | L3 on the box | 14 passed, 0 failed, 7 skipped |
+
+`deploy-app.ps1` was added later and has only been through L1/L2 in a container — it has
+**never run on a real Windows machine**. Run `verify-windows.ps1` once yourself before
+using it on Windows for the first time.
 
 All 7 skips come from things that were not installed on that machine: lan-dns
 (the task, the process, UDP 53 and the firewall rule), Docker (the CLI), and the gateway
@@ -370,6 +379,6 @@ mandatory ones.
 
 ## See also
 
-- [Verification methodology](verification.md) — the evidence chain and what L0–L5 mean
-- [macOS / Windows item-by-item mapping](os-setup.md) — how to install and register services
-- [Pitfall library](pitfalls.md) — look it up by symptom
+- [Verification methodology](verification.en.md) — the evidence chain and what L0–L5 mean
+- [macOS / Windows item-by-item mapping](os-setup.en.md) — how to install and register services
+- [Pitfall library](pitfalls.en.md) — look it up by symptom

@@ -85,7 +85,8 @@ A value left empty in `homelab.env` will fail at some later step in an ugly way.
 
 ### 0.5 Hand over a prerequisites checklist
 
-Copy `templates/prereq-checklist.template.md`, fill it in, and give it to the user:
+Copy `templates/prereq-checklist.template.en.md` (Chinese users: `templates/prereq-checklist.template.md`),
+fill it in, and give it to the user:
 what you already fixed (with the verification output), what still needs them
 (with the steps and how to confirm), and what the fallback is if they would rather not
 (with its cost).
@@ -295,7 +296,8 @@ If it does not come up, work down the four layers from the top.
 
 For each application:
 
-1. Add a line to `routes.tsv` (prefix, upstream name, target, mode)
+1. Add a line to `routes.tsv` (prefix, upstream name, target, mode;
+   add the artifact path and health endpoint too if it should be deployable automatically)
 2. Put the compose file and `.env` in `$HOMELAB_ROOT/apps/<app>/`
 3. Re-render the templates and **recreate the gateway container**
    (a single-file bind mount may not pick up content changes, see pitfall 11)
@@ -303,6 +305,33 @@ For each application:
 
 **Do not mix up the modes** (pitfall 12): the backend ships its own context-path → `prefix`;
 the backend has none → `strip`.
+
+### 6.1 Releasing a New Version After a Code Change
+
+When the application is already running and you only changed the code, **do not redo
+Stage 6**. Add the last two columns to that application's row in `routes.tsv`
+(artifact path, health endpoint) and every later release is one command:
+
+```bash
+bash scripts/deploy-app.sh <app> <new-artifact-path> --dry-run   # print the plan, change nothing
+bash scripts/deploy-app.sh <app> <new-artifact-path>              # deploy for real
+```
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File scripts\deploy-app.ps1 <app> <new-artifact-path> -DryRun
+powershell -ExecutionPolicy Bypass -File scripts\deploy-app.ps1 <app> <new-artifact-path>
+```
+
+The script backs up the old artifact, swaps in the new one, recreates the container,
+probes the health endpoint, and **rolls back to the previous version if it does not pass**.
+
+Two things people trip over:
+- The health endpoint must be the **full path through the gateway** (pitfall 52),
+  not the backend's own path
+- Clients do not need a new package as long as the public prefix did not change
+
+Details in `skills/setup-local-homelab/references/09-redeploy.en.md`.
 
 ---
 

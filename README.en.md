@@ -31,6 +31,43 @@ so an Agent only has to do three things: probe the environment → fill the conf
 
 ---
 
+## What to prepare before you start
+
+Requirements fall into three buckets by **who provides them**: the agent installs them,
+only you can provide them (ask once, all at once), or there is a workaround.
+
+### Only you can provide these
+
+| Item | Notes |
+|---|---|
+| A domain | Needed for the certificate, the DNS records, and the address clients use. After registering it, point the NS at Cloudflare (`dig NS <domain>` shows it up) |
+| The router admin password | Port forwarding is configured in the router's admin UI. Try the default password printed on the device label, then change it |
+| Whether 80/443 open from the outside | Open `http://<domain>` and `https://<domain>` once over phone cellular (Wi-Fi off) and tell the agent the outcome — it decides TLS_MODE |
+| The public IP | Query from inside China: `myip.ipip.net` / `ip.3322.net`. Overseas services show the transparent proxy's address on this line |
+| The host's LAN IP | The address of the NIC that holds the default route. It is the target of the port forwarding and the DHCP static binding |
+| A DNS API token | Permissions `Zone:DNS:Edit` + `Zone:Zone:Read` only, scoped to that zone — not Global |
+| An outside vantage point | Acceptance needs one hit from outside. Phone cellular is enough, or a free multi-region speed test |
+
+**Passwords are typed by you, in your own browser or terminal — the agent does not type them for you.**
+Values that genuinely belong in a config file (such as `CF_Token`) go into `homelab.env`
+only (it is in `.gitignore`, mode 600); do not paste them into a chat.
+
+### The agent installs these
+
+Docker, Go 1.21+, MySQL, acme.sh, the `homelab-net` network, and the run-directory skeleton.
+`bash scripts/prereq-check.sh` judges each item and installs whatever is missing.
+
+### Workarounds when something is missing
+
+| Missing | Workaround | Cost |
+|---|---|---|
+| A domain | A temporary Cloudflare Tunnel hostname / a self-signed certificate + access by IP | The temporary hostname changes; clients must trust the self-signed certificate |
+| A Cloudflare account | The Aliyun / Tencent Cloud DNS API, or HTTP-01 | Another account to open; HTTP-01 needs port 80 open to the internet |
+| A public IP (CGNAT) | Cloudflare Tunnel is the only option | Traffic goes through a third-party edge; if the tunnel drops, everything drops |
+| The router admin password | You configure it yourself, or switch to a tunnel (no port forwarding needed) | The tunnel path loses the certainty of the port-forwarding layer |
+
+---
+
 ## Three core principles
 
 ### 1. Correct configuration ≠ the path actually works

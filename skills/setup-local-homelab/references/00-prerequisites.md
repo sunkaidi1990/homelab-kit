@@ -52,7 +52,9 @@ bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
 | 运行目录结构 | `mkdir -p $HOMELAB_ROOT/{gateway,apps,config,data,logs,scripts}` | 目录存在 |
 | 共享网络 `homelab-net` | `docker network create homelab-net`（只建一次） | `docker network ls \| grep homelab-net` |
 | 随机密码 / token | `openssl rand -base64 24` | 写入 600 权限文件 |
-| Windows 防火墙放行 | `New-NetFirewallRule`，**只放网关那一个端口** | 规则列表里能看到 |
+| Windows 防火墙放行 | `New-NetFirewallRule`，**只放网关那一个端口**；**这条要管理员权限**，在「以管理员身份运行」的 PowerShell 里做 | 规则列表里能看到 |
+| python3（DDNS 脚本要） | `brew install python3` / 官方安装包 | `python3 --version` |
+| cloudflared（选 tunnel 模式才要） | `brew install cloudflared` / 官方安装包；装完 `cloudflared tunnel login` 在浏览器里授权 | `cloudflared --version` |
 | 计划任务 / launchd 注册 | 见 `references/06-autostart.md` | 进程 PID 不是 `-` |
 
 ### 规则
@@ -82,6 +84,7 @@ bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
 | Cloudflare 账号 + 改 NS | 要邮箱注册、可能要 2FA | Dashboard 里加站点 → 抄两条 NS → 到注册商处改 NS | `dig NS` 返回 Cloudflare 的 NS |
 | DNS API Token | 要在后台建密钥 | 建一把只给「改 DNS」和「读域名」用的 Token（`Zone:DNS:Edit` + `Zone:Zone:Read`），**范围只给这一个域名**，不要 Global | `acme.sh --issue` 签发成功 |
 | 路由器 / 光猫后台密码 | 只有用户知道 | 先试机身标签上的默认密码 → 登录后**改掉默认密码**并单独记住 | 能登录并保存一条规则 |
+| 管理员权限 | 绑 53 端口、装系统服务/计划任务、放防火墙规则都要提权，密码只有用户知道 | macOS 用 `sudo`，Windows 用「以管理员身份运行」的 PowerShell；密码自己输，Agent 不代输 | 提权后的命令能跑通 |
 | 公网 IP 是否真实 | 要看运营商给的是不是公网 | 光猫 WAN 口地址 vs 查 IP 服务，两者不一致通常是 CGNAT | 从外网能连上映射端口 |
 | 80 / 443 是否被封 | 要从**外面**试 | 用手机流量或外部测速节点访问 `http://<域名>` / `https://<域名>` | 结论写进 `TLS_MODE` |
 | 备份目标的凭据 | 用户自己的 NAS / 服务器 | 建最小权限账号，把 Agent 的公钥加进 `authorized_keys` | `ssh <user>@<host>` 免密能连 |

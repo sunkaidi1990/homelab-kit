@@ -42,8 +42,11 @@
 | Cloudflare 账号 | 有它最顺：DNS-01 签证书、DDNS 自动更新 IP、备用隧道入口都靠它。要邮箱注册，可能要 2FA。注册完在 Dashboard 里加站点，等域名状态变成 Active |
 | 路由器的后台密码 | 端口映射要在后台配。先试机身标签上的默认密码，登录后改掉默认密码 |
 | 80/443 从外面通不通 | 用手机流量（关 Wi-Fi）访问一次 `http://<域名>` 和 `https://<域名>`，把结论告诉 Agent，它据此决定 TLS_MODE |
-| 公网 IP | 境内查：`myip.ipip.net` / `ip.3322.net`。境外服务在这条线路上会显示透明代理的地址 |
+| 公网 IP | 境内查：`myip.ipip.net` / `ip.3322.net`。境外服务在这条线路上会显示透明代理的地址。拿这个地址和光猫 WAN 口上的地址对一下——两个不一样，说明你大概率在 CGNAT 后面，没有真公网 IP |
 | 本机局域网 IP | 默认路由那张网卡的地址。拿它做端口映射和 DHCP 静态绑定 |
+| 管理员权限 | 绑 53 端口、装系统服务/计划任务、放防火墙规则都要提权。密码你自己在终端里输，Agent 不代输；macOS 用 `sudo`，Windows 用「以管理员身份运行」的 PowerShell |
+| 断电后能不能自己起来 | Docker Desktop 是图形程序，**不登录就不启动**，整套服务跟着停。三件事要定：自动登录（代价：拿到屏幕的人能直接进桌面）、禁止睡眠、断电自动开机（BIOS 里设）。要真正无人值守就得关全盘加密——这是取舍，细节见 `skills/setup-local-homelab/references/06-autostart.md` |
+| 备份目标（可选） | 异地 NAS 或服务器。建个最小权限账号，把 Agent 的公钥加进 `authorized_keys`，之后就能免密传 |
 | DNS API Token | 给 Agent 用的「DNS 机器人钥匙」：签证书写 TXT 记录、DDNS 改 A 记录都靠它。开哪几项权限、能碰哪些域名，见下面「DNS Token 怎么开」 |
 | 从外面访问一次 | 验收必须从家外面打一次才算数，在家里 Wi-Fi 上测不作数。具体怎么做，见下面「从外面访问一次」 |
 
@@ -98,7 +101,8 @@ Token 只写进 `homelab.env`，别贴到对话里，也别提交进仓库。
 
 ### Agent 自己能补的
 
-Docker、Go 1.21+、MySQL、acme.sh、`homelab-net` 网络、运行目录骨架。
+Docker、Go 1.21+、MySQL、acme.sh、python3（DDNS 脚本要）、`homelab-net` 网络、运行目录骨架。
+选 tunnel 入口的话还要装 `cloudflared`，并跑一次 `cloudflared tunnel login`（要在浏览器里授权）。
 `bash scripts/prereq-check.sh` 会逐项判定，缺的直接装。
 
 ### 没有也能跑

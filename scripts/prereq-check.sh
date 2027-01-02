@@ -83,14 +83,32 @@ else
     row "acme.sh" "❌" "没装 —— curl https://get.acme.sh \| sh -s email=<你的邮箱>（国内可走 gitee 镜像）"
 fi
 
-# 5) 共享网络
+# 5) python3（DDNS 脚本要）
+PY_BIN=""
+if have python3; then PY_BIN="$(command -v python3)"; elif have python; then PY_BIN="$(command -v python)"; fi
+if [ -z "$PY_BIN" ]; then
+    row "python3" "❌" "没装 —— DDNS 更新脚本要它（公网 IP 变了靠它改 DNS 记录）；brew install python3 或官方安装包"
+else
+    row "python3" "✅" "$("$PY_BIN" --version 2>/dev/null | head -1)"
+fi
+
+# 6) cloudflared（只有 tunnel 模式要）
+if [ "${ENTRY_MODE:-direct}" = "tunnel" ]; then
+    if have cloudflared; then
+        row "cloudflared" "✅" "$(cloudflared --version 2>/dev/null | head -1)"
+    else
+        row "cloudflared" "❌" "没装 —— tunnel 模式要它当客户端：brew install cloudflared 或官方安装包；装完还要 cloudflared tunnel login，在浏览器里授权"
+    fi
+fi
+
+# 7) 共享网络
 if [ -n "$DOCKER_BIN" ] && "$DOCKER_BIN" network ls 2>/dev/null | grep -q 'homelab-net'; then
     row "共享网络 homelab-net" "✅" "docker network ls 里有"
 else
     row "共享网络 homelab-net" "❌" "docker network create homelab-net（只建一次，所有 compose 用 external: true）"
 fi
 
-# 6) 运行目录
+# 8) 运行目录
 ROOT="${HOMELAB_ROOT:-$HOME/homelab}"
 MISSING_DIRS=""
 for d in gateway apps config data logs scripts; do
@@ -102,7 +120,7 @@ else
     row "运行目录" "❌" "缺:$MISSING_DIRS —— mkdir -p $ROOT/{gateway,apps,config,data,logs,scripts}"
 fi
 
-# 7) 配置文件
+# 9) 配置文件
 if [ -f "$ENV_FILE" ]; then
     TODO_N=$(grep -c 'TODO' "$ENV_FILE" 2>/dev/null | head -1)
     [ -z "$TODO_N" ] && TODO_N=0
@@ -142,6 +160,10 @@ if [ "${TLS_MODE:-letsencrypt-dns01}" = "letsencrypt-dns01" ] && [ -z "${CF_Toke
 fi
 if [ -z "${ENTRY_MODE:-}" ]; then
     b "**入口方案** —— 自建直连（direct）还是 Cloudflare Tunnel（tunnel）：有域名且 443 通选 direct，没有域名或 80/443 被封选 tunnel。"
+fi
+
+if [ "$(id -u)" != "0" ]; then
+    b "**管理员权限** —— 绑 53 端口、装系统服务/计划任务、放防火墙规则都要提权。密码你自己在终端里输，Agent 不代输；macOS 用 sudo，Windows 用「以管理员身份运行」的 PowerShell。"
 fi
 
 b "**路由器 / 光猫后台** —— 端口映射要在后台配。先试机身标签上的默认密码，登录后改掉默认密码；改完把「公网端口 → 内网 IP:网关端口」这条规则存上。"

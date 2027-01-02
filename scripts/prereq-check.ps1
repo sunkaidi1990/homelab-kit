@@ -183,7 +183,31 @@ if (-not $wslCmd -and -not $bashCmd) {
     }
 }
 
-# 5) 共享网络
+# 5) python3（DDNS 脚本要）
+$pyBin = ""
+foreach ($cand in @("python3.exe", "python.exe")) {
+    $c = Get-Command $cand -ErrorAction SilentlyContinue
+    if ($c) { $pyBin = $c.Source; break }
+}
+if (-not $pyBin) {
+    Add-Row "python3" ([char]0x274C) "没装 —— DDNS 更新脚本要它（公网 IP 变了靠它改 DNS 记录）；winget install Python.Python.3 或官方安装包"
+} else {
+    $pv = Invoke-NativeCmd -Exe $pyBin -Arguments @("--version")
+    Add-Row "python3" ([char]0x2705) $pv.Output.Trim()
+}
+
+# 6) cloudflared（只有 tunnel 模式要）
+if ((Get-Cfg "ENTRY_MODE" "direct") -eq "tunnel") {
+    $cf = Get-Command cloudflared.exe -ErrorAction SilentlyContinue
+    if ($cf) {
+        $cv = Invoke-NativeCmd -Exe $cf.Source -Arguments @("--version")
+        Add-Row "cloudflared" ([char]0x2705) $cv.Output.Trim()
+    } else {
+        Add-Row "cloudflared" ([char]0x274C) "没装 —— tunnel 模式要它当客户端：官方安装包；装完还要 cloudflared tunnel login，在浏览器里授权"
+    }
+}
+
+# 7) 共享网络
 if ($DockerBin) {
     $nets = Invoke-NativeCmd -Exe $DockerBin -Arguments @("network", "ls")
     if ($nets.Output -match 'homelab-net') {
@@ -195,7 +219,7 @@ if ($DockerBin) {
     Add-Row "共享网络 homelab-net" ([char]0x274C) "docker network create homelab-net（Docker 还没起来，先把 Docker 装好）"
 }
 
-# 6) 运行目录
+# 8) 运行目录
 $Root = Get-Cfg "HOMELAB_ROOT"
 if (-not $Root) { $Root = "C:/ProgramData/homelab" }
 # 用字符串拼接而不是 Join-Path：HOMELAB_ROOT 可能是 "C:/ProgramData/homelab" 这种
@@ -211,7 +235,7 @@ if ($missing.Count -eq 0) {
     Add-Row "运行目录" ([char]0x274C) ("缺: " + ($missing -join " ") + " —— New-Item -ItemType Directory 逐个建出来")
 }
 
-# 7) 配置文件
+# 9) 配置文件
 if (Test-Path -LiteralPath $EnvFile) {
     $todoCount = @((Get-Content -LiteralPath $EnvFile) | Where-Object { $_ -match 'TODO' }).Count
     if ($todoCount -eq 0) {
@@ -245,6 +269,16 @@ if ((Get-Cfg "TLS_MODE" "letsencrypt-dns01") -eq "letsencrypt-dns01" -and -not (
 if (-not (Get-Cfg "ENTRY_MODE")) {
     Add-BItem "**入口方案** —— 自建直连（direct）还是 Cloudflare Tunnel（tunnel）：有域名且 443 通选 direct，没有域名或 80/443 被封选 tunnel。"
 }
+$isAdmin = $false
+try {
+    $ident = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $princ = New-Object Security.Principal.WindowsPrincipal($ident)
+    $isAdmin = $princ.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+} catch { }
+if (-not $isAdmin) {
+    Add-BItem "**管理员权限** —— 绑 53 端口、装系统服务/计划任务、放防火墙规则都要提权。密码你自己在终端里输，Agent 不代输；macOS 用 sudo，Windows 用「以管理员身份运行」的 PowerShell。"
+}
+
 Add-BItem "**路由器 / 光猫后台** —— 端口映射要在后台配。先试机身标签上的默认密码，登录后改掉默认密码；改完把「公网端口 → 内网 IP:网关端口」这条规则存上。"
 Add-BItem "**80/443 从外面通不通** —— 用手机流量（关 Wi-Fi）访问 http://<域名> 和 https://<域名>，把结论告诉 Agent，它决定 TLS_MODE。"
 Add-BItem "**从外面访问一次** —— 验收必须从家外面打一次，在家里 Wi-Fi 上测不作数。手机流量（关 Wi-Fi）访问一次；或用免注册的多地测速服务。"

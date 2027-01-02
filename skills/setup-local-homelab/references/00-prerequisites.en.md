@@ -52,7 +52,9 @@ so by rule 3 you first read out what is going to be installed and get the user's
 | Runtime directory structure | `mkdir -p $HOMELAB_ROOT/{gateway,apps,config,data,logs,scripts}` | The directories exist |
 | Shared Docker network `homelab-net` | `docker network create homelab-net` (create it only once) | `docker network ls \| grep homelab-net` |
 | Random password / token | `openssl rand -base64 24` | Written into a file with 600 permissions |
-| Opening a port in the Windows firewall | `New-NetFirewallRule`, **open only the one gateway port** | It is visible in the rule list |
+| Opening a port in the Windows firewall | `New-NetFirewallRule`, **open only the one gateway port**; **this needs administrator rights**, so do it in a PowerShell running as administrator | It is visible in the rule list |
+| python3 (the DDNS script needs it) | `brew install python3` / the official installer | `python3 --version` |
+| cloudflared (only for the tunnel entry) | `brew install cloudflared` / the official installer; after that `cloudflared tunnel login` authorises in the browser | `cloudflared --version` |
 | Scheduled task / launchd registration | See `references/06-autostart.en.md` | The process PID is not `-` |
 
 ### Rules
@@ -82,6 +84,7 @@ The way you ask has hard requirements; leave out one and it turns into drip-feed
 | Cloudflare account + NS change | It requires an email registration and possibly 2FA | Add the site in the Dashboard → copy the two NS records → change the NS at the registrar | `dig NS` returns Cloudflare's NS |
 | DNS API token | The key has to be created in the backend | Create a token that may only "edit DNS" and "read the zone" (`Zone:DNS:Edit` + `Zone:Zone:Read`), **scoped to this one domain**, not Global | `acme.sh --issue` succeeds |
 | Router / ISP ONT admin password | Only the user knows it | Try the default password on the device label first → after logging in, **change the default password** and remember it separately | Can log in and save one rule |
+| Administrator rights | Binding port 53, registering services / scheduled tasks and opening firewall rules all need elevation, and only the user has the password | macOS uses `sudo`, Windows uses a PowerShell running as administrator; you type the password, the agent does not | The elevated command runs |
 | Whether the public IP is real | You have to see whether the carrier gave you a public address | The ISP ONT's WAN port address vs. an IP lookup service; if the two differ, it is usually CGNAT | The mapped port can be connected to from the internet |
 | Whether 80 / 443 are blocked | It has to be tested **from outside** | Use phone cellular data or an external speed-test node to reach `http://<domain>` / `https://<domain>` | The conclusion is written into `TLS_MODE` |
 | Credentials for the backup target | The user's own NAS / server | Create a least-privilege account and add the Agent's public key to `authorized_keys` | `ssh <user>@<host>` connects without a password |

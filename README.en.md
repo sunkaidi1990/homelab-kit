@@ -44,8 +44,11 @@ only you can provide them (ask once, all at once), or there is a workaround.
 | A Cloudflare account | Easiest with one: DNS-01 certificates, DDNS IP updates and the fallback tunnel entry all run on it. It needs an email signup and possibly 2FA. After signing up, add the site in the Dashboard and wait until the domain status turns Active |
 | The router admin password | Port forwarding is configured in the router's admin UI. Try the default password printed on the device label, then change it |
 | Whether 80/443 open from the outside | Open `http://<domain>` and `https://<domain>` once over phone cellular (Wi-Fi off) and tell the agent the outcome — it decides TLS_MODE |
-| The public IP | Query from inside China: `myip.ipip.net` / `ip.3322.net`. Overseas services show the transparent proxy's address on this line |
+| The public IP | Query from inside China: `myip.ipip.net` / `ip.3322.net`. Overseas services show the transparent proxy's address on this line. Compare it with the address on your ISP ONT's WAN port — if the two differ, you are most likely behind CGNAT and have no real public IP |
 | The host's LAN IP | The address of the NIC that holds the default route. It is the target of the port forwarding and the DHCP static binding |
+| Administrator rights | Binding port 53, registering services / scheduled tasks and opening firewall rules all need elevation. You type the password in your own terminal — the agent does not; macOS uses `sudo`, Windows uses PowerShell "Run as administrator" |
+| Whether it comes back by itself after a power cut | Docker Desktop is a GUI app — **it does not start without a sign-in**, and the whole stack goes down with it. Three things to decide: automatic sign-in (the cost: anyone who touches that screen gets straight into the desktop), disabling sleep, and auto power-on after power loss (a BIOS setting). Truly unattended recovery means turning off full-disk encryption — that is a trade-off, see `skills/setup-local-homelab/references/06-autostart.en.md` |
+| A backup target (optional) | An off-site NAS or server. Create a least-privilege account and add the agent's public key to `authorized_keys`, then uploads need no password |
 | A DNS API token | The "DNS robot key" the agent uses: it writes the TXT record for certificate issuance and the A record for DDNS. Which permissions to grant and which domains it may touch are spelled out in "Opening the DNS token" below |
 | One access from the outside | Acceptance only counts when the request comes from outside your home network; a test over your own Wi-Fi proves nothing. See "One access from the outside" below |
 
@@ -104,7 +107,8 @@ instead.
 
 ### The agent installs these
 
-Docker, Go 1.21+, MySQL, acme.sh, the `homelab-net` network, and the run-directory skeleton.
+Docker, Go 1.21+, MySQL, acme.sh, python3 (the DDNS script needs it), the `homelab-net` network, and the run-directory skeleton.
+With the tunnel entry you also need `cloudflared`, plus one `cloudflared tunnel login` (it authorises in the browser).
 `bash scripts/prereq-check.sh` judges each item and installs whatever is missing.
 
 ### Workarounds when something is missing

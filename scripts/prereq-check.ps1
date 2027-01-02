@@ -230,7 +230,7 @@ $BItems = New-Object System.Collections.ArrayList
 function Add-BItem { param([string]$Text) [void]$script:BItems.Add($Text) }
 
 if (-not (Get-Cfg "DOMAIN")) {
-    Add-BItem "**域名** —— 证书、DNS 记录、客户端地址都要它。注册一个便宜、支持改 NS 的域名；注册后先把 NS 指到 Cloudflare（`dig NS <域名>` 能查到才算好）。"
+    Add-BItem "**域名** —— 证书、DNS 记录、客户端地址都要它。注册一个便宜、支持改 NS 的域名；注册后先把 NS 指到 Cloudflare（``dig NS <域名>`` 能查到才算好）。"
 }
 if (-not (Get-Cfg "PUBLIC_IP")) {
     Add-BItem "**公网 IP** —— 用境内服务查（myip.ipip.net / ip.3322.net），境外服务在这条线路上会显示透明代理的地址。"
@@ -239,6 +239,7 @@ if (-not (Get-Cfg "LAN_IP")) {
     Add-BItem "**本机局域网 IP** —— 默认路由那张网卡的地址。拿它去路由器做端口映射和 DHCP 静态绑定。"
 }
 if ((Get-Cfg "TLS_MODE" "letsencrypt-dns01") -eq "letsencrypt-dns01" -and -not (Get-Cfg "CF_Token")) {
+    Add-BItem "**Cloudflare 账号** —— 签证书（DNS-01）、DDNS 自动更新 IP、备用隧道入口都要用它。要邮箱注册，可能要 2FA；在 Dashboard 里加站点，等域名状态变成 Active。"
     Add-BItem "**DNS API Token** —— 给 Agent 用的「DNS 机器人钥匙」，用来写证书的 TXT 记录和 DDNS 的 A 记录。在 DNS 服务商后台建，权限只要 Zone:DNS:Edit + Zone:Zone:Read，范围只给这一个域名，不要 Global。填进 homelab.env 的 CF_Token。"
 }
 if (-not (Get-Cfg "ENTRY_MODE")) {
@@ -255,7 +256,7 @@ $CFallback = @(
     "| 缺什么 | 替代 | 代价 |",
     "|---|---|---|",
     "| 域名 | Cloudflare Tunnel 临时域名 / 自签证书 + IP 访问 | 临时域名会变；自签证书客户端要手动信任 |",
-    "| Cloudflare 账号 | 阿里云 / 腾讯云 DNS API，或 HTTP-01 | 要另开一家账号；HTTP-01 要求 80 端口对外通 |",
+    "| 没有 Cloudflare 账号 | 阿里云 / 腾讯云 DNS API，或 HTTP-01 | 要另开一家账号；HTTP-01 要求 80 端口对外通 |",
     "| 公网 IP（CGNAT） | 只能走 Cloudflare Tunnel | 流量经过第三方边缘，隧道断了就全断 |",
     "| 路由器后台密码 | 用户自己配，或改走隧道（不需要端口映射） | 隧道方案少了端口映射这一层确定性 |"
 )

@@ -100,7 +100,7 @@ bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
 | 缺什么 | 替代 | 代价 | 怎么选 |
 |---|---|---|---|
 | 域名 | Cloudflare Tunnel 的临时域名 / 自签证书 + IP 访问 | 临时域名每次重启都变；自签证书客户端要手动信任 | 长期用就补域名 |
-| Cloudflare 账号 | 阿里云 / 腾讯云 DNS API（`dns_ali` / `dns_tencent`）；或 HTTP-01 | 要另开一家账号；HTTP-01 要求 80 端口对外通 | 80 被封就用别家 DNS API |
+| 没有 Cloudflare 账号 | 阿里云 / 腾讯云 DNS API（`dns_ali` / `dns_tencent`）；或 HTTP-01 | 要另开一家账号；HTTP-01 要求 80 端口对外通 | 80 被封就用别家 DNS API |
 | 公网 IP（CGNAT） | 只能走 Cloudflare Tunnel | 流量经过第三方边缘；Tunnel 断掉就全断 | 问一下运营商能不能改公网 IP |
 | 路由器后台密码 | 用户自己配；或改走隧道（**不需要端口映射**） | 隧道方案没有端口映射的确定性 | 看用户更愿意做哪个 |
 | 从家外面访问一次 | 手机流量（关 Wi-Fi）；或免注册多地测速 | 流量消耗 | 手机最省事 |

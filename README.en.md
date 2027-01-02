@@ -41,6 +41,7 @@ only you can provide them (ask once, all at once), or there is a workaround.
 | Item | Notes |
 |---|---|
 | A domain | Needed for the certificate, the DNS records, and the address clients use. After registering it, point the NS at Cloudflare (`dig NS <domain>` shows it up) |
+| A Cloudflare account | Easiest with one: DNS-01 certificates, DDNS IP updates and the fallback tunnel entry all run on it. It needs an email signup and possibly 2FA. After signing up, add the site in the Dashboard and wait until the domain status turns Active |
 | The router admin password | Port forwarding is configured in the router's admin UI. Try the default password printed on the device label, then change it |
 | Whether 80/443 open from the outside | Open `http://<domain>` and `https://<domain>` once over phone cellular (Wi-Fi off) and tell the agent the outcome — it decides TLS_MODE |
 | The public IP | Query from inside China: `myip.ipip.net` / `ip.3322.net`. Overseas services show the transparent proxy's address on this line |
@@ -51,6 +52,9 @@ only you can provide them (ask once, all at once), or there is a workaround.
 **Passwords are typed by you, in your own browser or terminal — the agent does not type them for you.**
 Values that genuinely belong in a config file (such as `CF_Token`) go into `homelab.env`
 only (it is in `.gitignore`, mode 600); do not paste them into a chat.
+
+**A mesh VPN such as Tailscale is not required.** The public entry in this repository is
+router port forwarding or a Cloudflare Tunnel — no mesh VPN is involved.
 
 #### Opening the DNS token (Cloudflare as the example)
 
@@ -108,7 +112,7 @@ Docker, Go 1.21+, MySQL, acme.sh, the `homelab-net` network, and the run-directo
 | Missing | Workaround | Cost |
 |---|---|---|
 | A domain | A temporary Cloudflare Tunnel hostname / a self-signed certificate + access by IP | The temporary hostname changes; clients must trust the self-signed certificate |
-| A Cloudflare account | The Aliyun / Tencent Cloud DNS API, or HTTP-01 | Another account to open; HTTP-01 needs port 80 open to the internet |
+| No Cloudflare account | The Aliyun / Tencent Cloud DNS API, or HTTP-01 | Another account to open; HTTP-01 needs port 80 open to the internet |
 | A public IP (CGNAT) | Cloudflare Tunnel is the only option | Traffic goes through a third-party edge; if the tunnel drops, everything drops |
 | The router admin password | You configure it yourself, or switch to a tunnel (no port forwarding needed) | The tunnel path loses the certainty of the port-forwarding layer |
 

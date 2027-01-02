@@ -100,7 +100,7 @@ A fallback plan must **state its cost clearly** and let the user choose; you can
 | What is missing | Fallback | Cost | How to choose |
 |---|---|---|---|
 | Domain | The temporary domain of a Cloudflare Tunnel / a self-signed certificate + access by IP | The temporary domain changes on every restart; clients have to manually trust a self-signed certificate | If you are going to use it long-term, get a domain |
-| Cloudflare account | Alibaba Cloud / Tencent Cloud DNS API (`dns_ali` / `dns_tencent`); or HTTP-01 | You have to open an account with another provider; HTTP-01 requires port 80 to be reachable from outside | If 80 is blocked, use another provider's DNS API |
+| No Cloudflare account | Alibaba Cloud / Tencent Cloud DNS API (`dns_ali` / `dns_tencent`); or HTTP-01 | You have to open an account with another provider; HTTP-01 requires port 80 to be reachable from outside | If 80 is blocked, use another provider's DNS API |
 | Public IP (CGNAT) | Only a Cloudflare Tunnel will work | Traffic goes through a third-party edge; if the Tunnel goes down, everything goes down | Ask the carrier whether they can give you a public IP |
 | Router admin password | The user configures it themselves; or switch to a tunnel (**no port mapping required**) | The tunnel approach gives no certainty about port mapping | See which one the user would rather do |
 | One access from outside the home | Phone cellular data (turn Wi-Fi off); or a registration-free multi-location speed test | Data usage | The phone is the least effort |

@@ -45,12 +45,58 @@ only you can provide them (ask once, all at once), or there is a workaround.
 | Whether 80/443 open from the outside | Open `http://<domain>` and `https://<domain>` once over phone cellular (Wi-Fi off) and tell the agent the outcome — it decides TLS_MODE |
 | The public IP | Query from inside China: `myip.ipip.net` / `ip.3322.net`. Overseas services show the transparent proxy's address on this line |
 | The host's LAN IP | The address of the NIC that holds the default route. It is the target of the port forwarding and the DHCP static binding |
-| A DNS API token | Permissions `Zone:DNS:Edit` + `Zone:Zone:Read` only, scoped to that zone — not Global |
-| An outside vantage point | Acceptance needs one hit from outside. Phone cellular is enough, or a free multi-region speed test |
+| A DNS API token | The "DNS robot key" the agent uses: it writes the TXT record for certificate issuance and the A record for DDNS. Which permissions to grant and which domains it may touch are spelled out in "Opening the DNS token" below |
+| One access from the outside | Acceptance only counts when the request comes from outside your home network; a test over your own Wi-Fi proves nothing. See "One access from the outside" below |
 
 **Passwords are typed by you, in your own browser or terminal — the agent does not type them for you.**
 Values that genuinely belong in a config file (such as `CF_Token`) go into `homelab.env`
 only (it is in `.gitignore`, mode 600); do not paste them into a chat.
+
+#### Opening the DNS token (Cloudflare as the example)
+
+A token is just a key that is allowed to do one thing. The agent uses it for two jobs: it writes a
+temporary TXT record into your domain while a certificate is being issued (Let's Encrypt sees that
+record and concludes you own the domain); and when your public IP changes it rewrites the A record
+to the new IP (that is DDNS).
+
+1. Cloudflare dashboard → avatar in the top right → **My Profile** → **API Tokens** → **Create Token**
+2. Tick exactly two rows in the permission list:
+   - `Zone` → `DNS` → `Edit`: allows adding, changing and deleting DNS records (A / TXT / CNAME …)
+   - `Zone` → `Zone` → `Read`: allows reading the zone itself. The agent needs this to find the
+     zone id that belongs to your domain before it knows where to write, so this row is not optional
+3. Scroll down to **Zone Resources** → **Include**:
+   - Pick **Specific zone** and select your one domain from the dropdown
+   - Do not pick "All zones" (= every domain in the account), and do not use the old-page
+     **Global API Key** (= the root credential of the whole account)
+4. The string you get after Create is the token
+
+Scoping it to "one domain" — here is what that means. Suppose Cloudflare holds three domains for
+you: `blog.example.com`, `shop.example.com` and `home.example.com`. A token authorised only for
+`home.example.com` can, even if it leaks, only mess with that one domain's DNS. A Global token
+hands over the ability to rewrite the DNS of every domain in your account.
+
+Put the token in `homelab.env` only — not in a chat, not in the repository.
+
+#### One access from the outside
+
+The goal is to confirm that the path from the public internet to this machine really works. A test
+over your own Wi-Fi does not count: some routers support NAT loopback (a machine inside the LAN can
+reach itself via the public IP), so the house test can pass while the outside path is still broken;
+the other way round, an ISP ONT plus a router often has no loopback at all, so the house test fails
+while the public path is actually fine. You need one request from a network that is not your home.
+
+Two ways, pick either:
+
+- **Phone cellular** (most direct): turn Wi-Fi off on the phone and open
+  `https://<domain>:<port>/healthz` over 4G/5G (`<port>` is the `GATEWAY_HTTPS_PORT` value in
+  `homelab.env`). A 200 means the public path works; a failure points at port forwarding, carrier
+  restrictions or the certificate.
+- **Remote check services**: `https://www.itdog.cn/http/` takes a URL and tests it from nodes
+  across the country; `https://check-host.net/` offers an HTTP check.
+
+Report the outcome to the agent: if it works it proceeds with the "direct public access" path; if
+not, port forwarding and carrier restrictions get checked first, or the tunnel approach is used
+instead.
 
 ### The agent installs these
 

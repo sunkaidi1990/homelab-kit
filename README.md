@@ -43,12 +43,54 @@
 | 80/443 从外面通不通 | 用手机流量（关 Wi-Fi）访问一次 `http://<域名>` 和 `https://<域名>`，把结论告诉 Agent，它据此决定 TLS_MODE |
 | 公网 IP | 境内查：`myip.ipip.net` / `ip.3322.net`。境外服务在这条线路上会显示透明代理的地址 |
 | 本机局域网 IP | 默认路由那张网卡的地址。拿它做端口映射和 DHCP 静态绑定 |
-| DNS API Token | 权限只要 `Zone:DNS:Edit` + `Zone:Zone:Read`，范围限定这个 zone，别用 Global |
-| 一个外部 vantage point | 验收必须从外面打一次。手机流量即可，或用免注册的多地测速服务 |
+| DNS API Token | 给 Agent 用的「DNS 机器人钥匙」：签证书写 TXT 记录、DDNS 改 A 记录都靠它。开哪几项权限、能碰哪些域名，见下面「DNS Token 怎么开」 |
+| 从外面访问一次 | 验收必须从家外面打一次才算数，在家里 Wi-Fi 上测不作数。具体怎么做，见下面「从外面访问一次」 |
 
 **密码只由你在自己的浏览器或终端里输入，Agent 不代输。**
 确实要写进配置的（`CF_Token` 这类），只写进 `homelab.env`
 （已在 `.gitignore` 里，权限 600），别贴到对话里。
+
+#### DNS Token 怎么开（以 Cloudflare 为例）
+
+Token 就是一把「只干某件事的钥匙」。Agent 拿它干两件事：签证书时往你的域名里塞一条
+临时 TXT 记录（Let's Encrypt 看到这条记录，就认你是域名主人）；公网 IP 变了之后，把
+A 记录改成新 IP（这就是 DDNS）。
+
+1. Cloudflare 后台 → 右上角头像 → **My Profile** → **API Tokens** → **Create Token**
+2. 权限列表里只勾两行：
+   - `Zone` → `DNS` → `Edit`：允许增删改 DNS 记录（A / TXT / CNAME 等）
+   - `Zone` → `Zone` → `Read`：允许读域名本身。Agent 得先靠它找到你这个域名对应的
+     zone id，才知道往哪写记录，所以这行不能省
+3. 往下滚到 **Zone Resources** → **Include**：
+   - 选 **Specific zone**，在下拉里挑你那一个域名
+   - 不要选 "All zones"（= 账号下所有域名），也不要用老页面上的
+     **Global API Key**（= 整个账号的根凭据）
+4. Create 之后拿到的那串字符就是 Token
+
+范围限定到「一个域名」是什么意思，举个例：假设你 Cloudflare 里有三个域名
+`blog.example.com`、`shop.example.com`、`home.example.com`。Token 只授权
+`home.example.com` 的话，万一它泄露了，别人最多只能改这一个域名的解析；换成 Global，
+等于把「改你账号里所有域名解析」的能力一起交出去了。
+
+Token 只写进 `homelab.env`，别贴到对话里，也别提交进仓库。
+
+#### 从外面访问一次怎么做
+
+目的是确认「从公网到你这台机器这条路真的通」。在家里 Wi-Fi 上访问不算数：有的路由器
+支持 NAT 回环（内网机器能用公网 IP 访问自己），家里测通了外面照样不通；反过来，你的光猫
+加路由器这组合不一定支持回环，在家打不开但公网其实是好的。所以必须换一个家外面的网络
+来打这一次。
+
+两种做法，二选一：
+
+- **手机流量**（最直接）：手机关掉 Wi-Fi，用 4G/5G 打开 `https://<域名>:<port>/healthz`
+  （`<port>` 换成 `homelab.env` 里 `GATEWAY_HTTPS_PORT` 的值）。能返回 200 就说明公网这条路
+  通了；打不开就是端口转发、运营商限制或证书这几处出了问题。
+- **异地在线检测**：`https://www.itdog.cn/http/` 填 URL，从全国各地节点测；或
+  `https://check-host.net/` 选 HTTP 检查。
+
+结果告诉 Agent：通了它就按「公网直连」往下走；不通则先查端口转发和运营商限制，
+或者改走隧道方案。
 
 ### Agent 自己能补的
 

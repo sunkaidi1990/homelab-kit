@@ -239,14 +239,14 @@ if (-not (Get-Cfg "LAN_IP")) {
     Add-BItem "**本机局域网 IP** —— 默认路由那张网卡的地址。拿它去路由器做端口映射和 DHCP 静态绑定。"
 }
 if ((Get-Cfg "TLS_MODE" "letsencrypt-dns01") -eq "letsencrypt-dns01" -and -not (Get-Cfg "CF_Token")) {
-    Add-BItem "**DNS API Token** —— 在 DNS 服务商后台建，权限只要 Zone:DNS:Edit + Zone:Zone:Read，范围限定这个 zone，不要 Global。填进 homelab.env 的 CF_Token。"
+    Add-BItem "**DNS API Token** —— 给 Agent 用的「DNS 机器人钥匙」，用来写证书的 TXT 记录和 DDNS 的 A 记录。在 DNS 服务商后台建，权限只要 Zone:DNS:Edit + Zone:Zone:Read，范围只给这一个域名，不要 Global。填进 homelab.env 的 CF_Token。"
 }
 if (-not (Get-Cfg "ENTRY_MODE")) {
     Add-BItem "**入口方案** —— 自建直连（direct）还是 Cloudflare Tunnel（tunnel）：有域名且 443 通选 direct，没有域名或 80/443 被封选 tunnel。"
 }
 Add-BItem "**路由器 / 光猫后台** —— 端口映射要在后台配。先试机身标签上的默认密码，登录后改掉默认密码；改完把「公网端口 → 内网 IP:网关端口」这条规则存上。"
 Add-BItem "**80/443 从外面通不通** —— 用手机流量（关 Wi-Fi）访问 http://<域名> 和 https://<域名>，把结论告诉 Agent，它决定 TLS_MODE。"
-Add-BItem "**一个外部 vantage point** —— 验收必须从外面打一次。手机流量即可，或用免注册的多地测速服务。"
+Add-BItem "**从外面访问一次** —— 验收必须从家外面打一次，在家里 Wi-Fi 上测不作数。手机流量（关 Wi-Fi）访问一次；或用免注册的多地测速服务。"
 
 # ---------------------------------------------------------------------------
 # C 类：降级

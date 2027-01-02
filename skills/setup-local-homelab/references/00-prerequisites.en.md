@@ -80,13 +80,13 @@ The way you ask has hard requirements; leave out one and it turns into drip-feed
 |---|---|---|---|
 | Domain | It has to be paid for and registered | Buying criteria (cheap, supports DNS API, can change NS) + the first thing to do after registering | `dig NS <domain>` finds something |
 | Cloudflare account + NS change | It requires an email registration and possibly 2FA | Add the site in the Dashboard → copy the two NS records → change the NS at the registrar | `dig NS` returns Cloudflare's NS |
-| DNS API token | The key has to be created in the backend | Create a token with the permissions `Zone:DNS:Edit` + `Zone:Zone:Read`, **scope it to this zone**, not Global | `acme.sh --issue` succeeds |
+| DNS API token | The key has to be created in the backend | Create a token that may only "edit DNS" and "read the zone" (`Zone:DNS:Edit` + `Zone:Zone:Read`), **scoped to this one domain**, not Global | `acme.sh --issue` succeeds |
 | Router / ISP ONT admin password | Only the user knows it | Try the default password on the device label first → after logging in, **change the default password** and remember it separately | Can log in and save one rule |
 | Whether the public IP is real | You have to see whether the carrier gave you a public address | The ISP ONT's WAN port address vs. an IP lookup service; if the two differ, it is usually CGNAT | The mapped port can be connected to from the internet |
 | Whether 80 / 443 are blocked | It has to be tested **from outside** | Use phone cellular data or an external speed-test node to reach `http://<domain>` / `https://<domain>` | The conclusion is written into `TLS_MODE` |
 | Credentials for the backup target | The user's own NAS / server | Create a least-privilege account and add the Agent's public key to `authorized_keys` | `ssh <user>@<host>` connects without a password |
 | Auto-login / BIOS autostart after power loss | It has to be clicked in the local UI / in the BIOS | Step-by-step guidance (see `references/06-autostart.en.md`) | The service comes up on its own after a reboot |
-| An "external vantage point" | Acceptance has to be done from outside | Phone cellular data is enough; or use a registration-free multi-location speed-test service | The external access returns 200 |
+| One access from outside the home | Acceptance has to be done from outside; a test over your own Wi-Fi does not count | Turn Wi-Fi off on the phone and open it once over cellular; or use a registration-free multi-location speed-test service | The external access returns 200 |
 
 > Note the token permission scope in row 3: **do not give a Global API Key**.
 > DNS edit rights for one domain are enough; scoped to that zone, the blast radius stays under control when something goes wrong.
@@ -103,7 +103,7 @@ A fallback plan must **state its cost clearly** and let the user choose; you can
 | Cloudflare account | Alibaba Cloud / Tencent Cloud DNS API (`dns_ali` / `dns_tencent`); or HTTP-01 | You have to open an account with another provider; HTTP-01 requires port 80 to be reachable from outside | If 80 is blocked, use another provider's DNS API |
 | Public IP (CGNAT) | Only a Cloudflare Tunnel will work | Traffic goes through a third-party edge; if the Tunnel goes down, everything goes down | Ask the carrier whether they can give you a public IP |
 | Router admin password | The user configures it themselves; or switch to a tunnel (**no port mapping required**) | The tunnel approach gives no certainty about port mapping | See which one the user would rather do |
-| External vantage point | Phone cellular data (turn Wi-Fi off); or a registration-free multi-location speed test | Data usage | The phone is the least effort |
+| One access from outside the home | Phone cellular data (turn Wi-Fi off); or a registration-free multi-location speed test | Data usage | The phone is the least effort |
 
 ---
 

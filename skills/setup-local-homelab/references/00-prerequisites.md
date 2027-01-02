@@ -80,13 +80,13 @@ bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
 |---|---|---|---|
 | 域名 | 要付钱、要注册 | 选购要点（便宜、支持 DNS API、能改 NS）+ 注册后先做的第一步 | `dig NS <域名>` 能查到 |
 | Cloudflare 账号 + 改 NS | 要邮箱注册、可能要 2FA | Dashboard 里加站点 → 抄两条 NS → 到注册商处改 NS | `dig NS` 返回 Cloudflare 的 NS |
-| DNS API Token | 要在后台建密钥 | 建 Token，权限给 `Zone:DNS:Edit` + `Zone:Zone:Read`，**范围限定这个 zone**，不要 Global | `acme.sh --issue` 签发成功 |
+| DNS API Token | 要在后台建密钥 | 建一把只给「改 DNS」和「读域名」用的 Token（`Zone:DNS:Edit` + `Zone:Zone:Read`），**范围只给这一个域名**，不要 Global | `acme.sh --issue` 签发成功 |
 | 路由器 / 光猫后台密码 | 只有用户知道 | 先试机身标签上的默认密码 → 登录后**改掉默认密码**并单独记住 | 能登录并保存一条规则 |
 | 公网 IP 是否真实 | 要看运营商给的是不是公网 | 光猫 WAN 口地址 vs 查 IP 服务，两者不一致通常是 CGNAT | 从外网能连上映射端口 |
 | 80 / 443 是否被封 | 要从**外面**试 | 用手机流量或外部测速节点访问 `http://<域名>` / `https://<域名>` | 结论写进 `TLS_MODE` |
 | 备份目标的凭据 | 用户自己的 NAS / 服务器 | 建最小权限账号，把 Agent 的公钥加进 `authorized_keys` | `ssh <user>@<host>` 免密能连 |
 | 自动登录 / BIOS 断电自启 | 要在本机界面 / BIOS 里点 | 逐步指引（见 `references/06-autostart.md`） | 重启后服务自己起来 |
-| 一个「外部 vantage point」 | 验收必须从外面打 | 手机流量即可；或用免注册的多地测速服务 | 外网访问返回 200 |
+| 从家外面访问一次 | 验收必须从外面打，在家里 Wi-Fi 上测不作数 | 手机关掉 Wi-Fi 用流量访问一次；或用免注册的多地测速服务 | 外网访问返回 200 |
 
 > 注意第 3 行的 Token 权限范围：**不要给 Global API Key**。
 > 一个域名的 DNS 编辑权就够，范围限定到这个 zone，出事时影响面可控。
@@ -103,7 +103,7 @@ bash scripts/prereq-check.sh --write      # 写到 prereq-checklist.md
 | Cloudflare 账号 | 阿里云 / 腾讯云 DNS API（`dns_ali` / `dns_tencent`）；或 HTTP-01 | 要另开一家账号；HTTP-01 要求 80 端口对外通 | 80 被封就用别家 DNS API |
 | 公网 IP（CGNAT） | 只能走 Cloudflare Tunnel | 流量经过第三方边缘；Tunnel 断掉就全断 | 问一下运营商能不能改公网 IP |
 | 路由器后台密码 | 用户自己配；或改走隧道（**不需要端口映射**） | 隧道方案没有端口映射的确定性 | 看用户更愿意做哪个 |
-| 外部 vantage point | 手机流量（关 Wi-Fi）；或免注册多地测速 | 流量消耗 | 手机最省事 |
+| 从家外面访问一次 | 手机流量（关 Wi-Fi）；或免注册多地测速 | 流量消耗 | 手机最省事 |
 
 ---
 
